@@ -1,6 +1,6 @@
 # Specification — Full "Deep Studio" Logo & Brand Mark Replacement (`007-deep-studio-logo`)
 
-- **Status:** `Draft — Ready for Human Review`
+- **Status:** `Approved — Ready for Implementation`
 - **Builds On:** `specs/002-band-photo-and-robert-portrait/spec.md` (`PR #37`), `specs/006-hero-shows-time-and-bio/spec.md` (`PR #45`/`#46`), and `PHANTOM LIMBS — Brand Asset Library` (Google Drive Folder ID `1-iZLiKSBDymLng_r_tDMYlYv_5uCbJ8P`)
 - **Branch:** `deep-studio-logo`
 - **Target Site:** `https://www.phantomlimbsband.com/` (zero-build static HTML/CSS/JS on Vercel)
@@ -119,14 +119,12 @@ Update line `22` / `What still needs supplying` in `README.md`:
 
 ---
 
-## 6. Open Maintainer Decisions Before Implementation
+## 6. Resolved Maintainer Decisions
 
-1. **Hero & Sticky Nav WebP Compression (`VP8X` `q=90` vs Lossless `VP8L`):**
-   - **Recommended:** Encode `logo-1109.webp`, `logo-640.webp`, and `logo-240.webp` from the approved `PrimaryDeepStudio` PNG masters as `VP8X` (`quality=90, alpha_quality=100, method=6` → `126 KB` / `68 KB` / `19 KB` total `213 KB` vs `950 KB` lossless `VP8L`), keeping lossless zero-halo alpha edges while saving `~520 KB` on first-paint LCP.
-   - **Alternative:** Copy the `VP8L` lossless `.webp` files from Drive (`PL-0246`, `PL-0248`, `PL-0247`) verbatim (`646 KB` / `252 KB` / `53 KB`).
+1. **Hero & Sticky Nav WebP Compression (`VP8X` `q=90`, Lossless Alpha):**
+   - **Confirmed:** Encode `logo-1109.webp`, `logo-640.webp`, and `logo-240.webp` from the approved `PrimaryDeepStudio` PNG masters as `VP8X` (`quality=90, alpha_quality=100, method=6` → `~126 KB` / `~68 KB` / `~19 KB`, total `~213 KB` vs `950 KB` lossless `VP8L`), keeping `100%` lossless zero-halo alpha edges while saving `~520 KB` on first-paint LCP.
 2. **16–48px Browser Tab Favicons (`favicon.ico` & `favicon-32.png`):**
-   - **Recommended:** Use the Brand Library's high-contrast `InkWarmWhite` favicons (`PL_Icon_Favicon_InkWarmWhite_Multi_v01.ico` and `_32x32_v01.png`, designed per `Logo_Usage_Guidelines.md` for sub-`140px` legibility), while `apple-touch-icon.png`, `icon-192.png`, `icon-512.png`, and `icon.png` use `PrimaryDeepStudio`.
-   - **Alternative:** Generate `favicon.ico` and `favicon-32.png` directly as transparent full-color `PrimaryDeepStudio` cutouts.
+   - **Confirmed:** Use the Brand Library's high-contrast `InkWarmWhite` favicons (`PL_Icon_Favicon_InkWarmWhite_Multi_v01.ico` `PL-0092` and `PL_Icon_Favicon_InkWarmWhite_32x32_v01.png` `PL-0090`) for `16–48px` browser tabs per `Logo_Usage_Guidelines.md`, while `apple-touch-icon.png` (`180×180`), `icon-192.png` (`192×192`), `icon-512.png` (`512×512`), and `icon.png` (`192×192`) use `PrimaryDeepStudio`. Update `README.md` line 62 alongside implementation so the icon description matches (`browser tab: warm-ivory logo on ink; phone home screen: Deep Studio logo on radial ink`).
 
 ---
 
