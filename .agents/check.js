@@ -9,6 +9,7 @@ var fs = require('fs');
 var path = require('path');
 var vm = require('vm');
 var childProcess = require('child_process');
+var zlib = require('zlib');
 
 var root = path.resolve(__dirname, '..');
 var errors = [];
@@ -264,6 +265,89 @@ function checkImageDims(who, relPath, expW, expH) {
   }
 }
 
+function readIcoSizes(relPath) {
+  var full = path.resolve(root, relPath.replace(/^\//, ''));
+  if (full.indexOf(root + path.sep) !== 0 || !fs.existsSync(full) || !fs.statSync(full).isFile()) return null;
+  var buf = fs.readFileSync(full);
+  if (buf.length < 6 || buf.readUInt16LE(0) !== 0 || buf.readUInt16LE(2) !== 1) return null;
+  var count = buf.readUInt16LE(4);
+  if (count < 1 || buf.length < 6 + count * 16) return null;
+  var sizes = [];
+  for (var i = 0; i < count; i++) {
+    var off = 6 + i * 16;
+    var w = buf[off] || 256;
+    var h = buf[off + 1] || 256;
+    var bytesInRes = buf.readUInt32LE(off + 8);
+    var imgOffset = buf.readUInt32LE(off + 12);
+    if (!bytesInRes || imgOffset + bytesInRes > buf.length) return null;
+    sizes.push(w + 'x' + h);
+  }
+  return sizes;
+}
+
+function countPngWhiteFringe(relPath) {
+  var full = path.resolve(root, relPath.replace(/^\//, ''));
+  if (full.indexOf(root + path.sep) !== 0 || !fs.existsSync(full) || !fs.statSync(full).isFile()) return null;
+  var buf = fs.readFileSync(full);
+  if (buf.length < 33 || buf[0] !== 0x89 || buf[1] !== 0x50 || buf[2] !== 0x4E || buf[3] !== 0x47) return null;
+  var width = buf.readUInt32BE(16);
+  var height = buf.readUInt32BE(20);
+  var bitDepth = buf[24];
+  var colorType = buf[25];
+  var interlace = buf[28];
+  if (bitDepth !== 8 || colorType !== 6 || interlace !== 0) return null;
+  var idats = [];
+  var pos = 8;
+  while (pos + 8 <= buf.length) {
+    var len = buf.readUInt32BE(pos);
+    var type = buf.toString('ascii', pos + 4, pos + 8);
+    if (pos + 12 + len > buf.length) return null;
+    if (type === 'IDAT') idats.push(buf.subarray(pos + 8, pos + 8 + len));
+    if (type === 'IEND') break;
+    pos += 12 + len;
+  }
+  var raw;
+  try { raw = zlib.inflateSync(Buffer.concat(idats)); } catch (e) { return null; }
+  var bpp = 4;
+  var stride = width * bpp;
+  if (raw.length < height * (1 + stride)) return null;
+  var prev = new Uint8Array(stride);
+  var curr = new Uint8Array(stride);
+  var fringe = 0;
+  function paeth(a, b, c) {
+    var p = a + b - c;
+    var pa = Math.abs(p - a);
+    var pb = Math.abs(p - b);
+    var pc = Math.abs(p - c);
+    if (pa <= pb && pa <= pc) return a;
+    return pb <= pc ? b : c;
+  }
+  for (var y = 0; y < height; y++) {
+    var rowOff = y * (1 + stride);
+    var filt = raw[rowOff];
+    for (var x = 0; x < stride; x++) {
+      var val = raw[rowOff + 1 + x];
+      var left = x >= bpp ? curr[x - bpp] : 0;
+      var up = prev[x];
+      var upLeft = x >= bpp ? prev[x - bpp] : 0;
+      if (filt === 0) curr[x] = val;
+      else if (filt === 1) curr[x] = (val + left) & 0xFF;
+      else if (filt === 2) curr[x] = (val + up) & 0xFF;
+      else if (filt === 3) curr[x] = (val + ((left + up) >> 1)) & 0xFF;
+      else if (filt === 4) curr[x] = (val + paeth(left, up, upLeft)) & 0xFF;
+      else return null;
+    }
+    for (var i = 0; i < stride; i += 4) {
+      var r = curr[i], g = curr[i + 1], b = curr[i + 2], a = curr[i + 3];
+      if (a > 0 && a < 180 && r > 180 && g > 180 && b > 180) fringe++;
+    }
+    var tmp = prev;
+    prev = curr;
+    curr = tmp;
+  }
+  return fringe;
+}
+
 (PL.photos || []).forEach(function (p, i) {
   if (!p || !p.src) { fail('photos[' + i + ']: missing src'); return; }
   var localSrc = !/^https?:/i.test(p.src);
@@ -430,8 +514,96 @@ if (!/<aside\b[^>]*\bdata-player\b[^>]*>[\s\S]*?<audio\b[^>]*\bpreload="none"[^>
   fail('Missing <aside ... data-player> with <audio preload="none" data-player-audio> in index.html');
 }
 
+// 4. Logo, Open Graph, icon, manifest, and white-halo fringe checks
+var preloadTag = null;
+var linkTagRe = /<link\b[^>]*>/gi, linkMatch;
+while ((linkMatch = linkTagRe.exec(html)) !== null) {
+  if (getAttr(linkMatch[0], 'rel') === 'preload' && getAttr(linkMatch[0], 'as') === 'image') {
+    preloadTag = linkMatch[0];
+    break;
+  }
+}
+if (!preloadTag) fail('Missing <link rel="preload" as="image"> in index.html');
+else {
+  var preloadHref = getAttr(preloadTag, 'href');
+  var preloadSrcset = getAttr(preloadTag, 'imagesrcset');
+  if (!preloadHref) fail('hero-preload: missing href');
+  else {
+    checkLocalAsset('hero-preload', preloadHref);
+    checkImageDims('hero-preload', preloadHref, 1109, 760);
+  }
+  if (!preloadSrcset || !preloadSrcset.trim()) fail('hero-preload: missing imagesrcset');
+  else preloadSrcset.split(',').forEach(function (part) {
+    var tokens = part.trim().split(/\s+/);
+    var url = tokens[0], desc = tokens[1] || '';
+    checkLocalAsset('hero-preload', url);
+    var wm = /^([1-9]\d*)w$/.exec(desc);
+    if (wm) {
+      var pDims = readImageDims(url);
+      if (!pDims) fail('hero-preload: could not read dimensions of ' + url);
+      else if (pDims.width !== +wm[1]) fail('hero-preload: ' + url + ' width is ' + pDims.width + ', imagesrcset declares ' + wm[1] + 'w');
+    }
+  });
+}
+
+var navLogoHtml = (/<a\s+class="nav__logo"[^>]*>([\s\S]*?)<\/a>/i.exec(html) || [])[1];
+if (!navLogoHtml) fail('Missing <a class="nav__logo"> in index.html');
+else if (!checkMediaTags('nav-logo', navLogoHtml.replace(/<!--[\s\S]*?-->/g, ''))) {
+  fail('nav-logo: missing <img> inside .nav__logo');
+}
+
+var heroLogoHtml = (/<h1\s+class="hero__logo"[^>]*>([\s\S]*?)<\/h1>/i.exec(html) || [])[1];
+if (!heroLogoHtml) fail('Missing <h1 class="hero__logo"> in index.html');
+else if (!checkMediaTags('hero-logo', heroLogoHtml.replace(/<!--[\s\S]*?-->/g, ''))) {
+  fail('hero-logo: missing <img> inside .hero__logo');
+}
+
+checkImageDims('og:image', 'assets/img/og.jpg', 1200, 630);
+var ogImageUrl = (/<meta\s+property="og:image"\s+content="([^"]*)"/i.exec(html) || [])[1];
+var twImageUrl = (/<meta\s+name="twitter:image"\s+content="([^"]*)"/i.exec(html) || [])[1];
+var ogImageW = (/<meta\s+property="og:image:width"\s+content="([^"]*)"/i.exec(html) || [])[1];
+var ogImageH = (/<meta\s+property="og:image:height"\s+content="([^"]*)"/i.exec(html) || [])[1];
+if (!/\/assets\/img\/og\.jpg$/i.test(String(ogImageUrl || ''))) fail('og:image meta does not point to assets/img/og.jpg');
+if (!/\/assets\/img\/og\.jpg$/i.test(String(twImageUrl || ''))) fail('twitter:image meta does not point to assets/img/og.jpg');
+if (ogImageW !== '1200' || ogImageH !== '630') fail('og:image:width/height (' + ogImageW + 'x' + ogImageH + ') must be 1200x630');
+try {
+  var schemaImage = JSON.parse(schemaRaw || '{}').image;
+  if (!/\/assets\/img\/og\.jpg$/i.test(String(schemaImage || ''))) fail('#schema-json MusicGroup.image does not point to assets/img/og.jpg');
+} catch (e) {}
+
+var icoSizes = readIcoSizes('favicon.ico');
+if (!icoSizes) fail('favicon.ico: missing or invalid multi-resolution ICO header');
+else ['16x16', '32x32', '48x48'].forEach(function (sz) {
+  if (icoSizes.indexOf(sz) === -1) fail('favicon.ico: missing ' + sz + ' icon directory entry');
+});
+checkImageDims('favicon-32', 'assets/img/icons/favicon-32.png', 32, 32);
+checkImageDims('icon-192-transparent', 'assets/img/icons/icon.png', 192, 192);
+checkImageDims('apple-touch-icon', 'assets/img/icons/apple-touch-icon.png', 180, 180);
+
+try {
+  var manifest = JSON.parse(fs.readFileSync(path.join(root, 'site.webmanifest'), 'utf8'));
+  var mIcons = Array.isArray(manifest.icons) ? manifest.icons : [];
+  ['192x192', '512x512'].forEach(function (reqSz) {
+    var entry = mIcons.find(function (ic) { return ic && ic.sizes === reqSz; });
+    if (!entry || !entry.src) fail('site.webmanifest: missing ' + reqSz + ' icon entry');
+    else {
+      var parts = reqSz.split('x');
+      checkLocalAsset('site.webmanifest ' + reqSz, entry.src);
+      checkImageDims('site.webmanifest ' + reqSz, entry.src, +parts[0], +parts[1]);
+    }
+  });
+} catch (e) {
+  fail('Could not read or parse site.webmanifest: ' + e.message);
+}
+
+['assets/img/logo.png', 'assets/img/icons/icon.png'].forEach(function (rel) {
+  var fringe = countPngWhiteFringe(rel);
+  if (fringe === null) fail(rel + ': could not inspect 8-bit RGBA scanlines for white halo fringe');
+  else if (fringe > 10) fail(rel + ': white cutout halo regression detected (' + fringe + ' bright fringe pixels > 10)');
+});
+
 if (errors.length) {
   console.error('Site check failed:\n- ' + errors.join('\n- '));
   process.exit(1);
 }
-console.log('OK: syntax, site-data (' + (PL.shows || []).length + ' shows, ' + socialCount + ' social links, ' + (PL.photos || []).length + ' photos, ' + (PL.playlist || []).length + ' playlist tracks), and copy sync (' + count + ' band members, ' + totalMemberPoses + ' portrait poses) passed.');
+console.log('OK: syntax, site-data (' + (PL.shows || []).length + ' shows, ' + socialCount + ' social links, ' + (PL.photos || []).length + ' photos, ' + (PL.playlist || []).length + ' playlist tracks), logo/icon hygiene, and copy sync (' + count + ' band members, ' + totalMemberPoses + ' portrait poses) passed.');

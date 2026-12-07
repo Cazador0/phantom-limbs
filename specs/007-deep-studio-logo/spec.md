@@ -1,6 +1,6 @@
 # Specification — Full "Deep Studio" Logo & Brand Mark Replacement (`007-deep-studio-logo`)
 
-- **Status:** `Approved — Ready for Implementation`
+- **Status:** `Implemented`
 - **Builds On:** `specs/002-band-photo-and-robert-portrait/spec.md` (`PR #37`), `specs/006-hero-shows-time-and-bio/spec.md` (`PR #45`/`#46`), and `PHANTOM LIMBS — Brand Asset Library` (Google Drive Folder ID `1-iZLiKSBDymLng_r_tDMYlYv_5uCbJ8P`)
 - **Branch:** `deep-studio-logo`
 - **Target Site:** `https://www.phantomlimbsband.com/` (zero-build static HTML/CSS/JS on Vercel)
@@ -18,7 +18,7 @@ Implementation of this specification is complete when all of the following hold:
    - **App Icons & Browser Tab Favicons (`favicon.ico` + `assets/img/icons/`):**
      - Home-screen / PWA badges (`apple-touch-icon.png` `180×180`, `icon-192.png` `192×192`, `icon-512.png` `512×512`) are derived from `PL_Logo_SocialProfile_PrimaryDeepStudioOnRadialInk_1080x1080_v01.png` (keeping `PrimaryDeepStudio` consistent instead of mixing `06 — Monograms & Brand Icons`'s `PrimaryPolished` starburst icons).
      - `assets/img/icons/icon.png` (`192×192` transparent square) is built cleanly from `PL_Logo_PrimaryDeepStudio_FullColor_2218px_v01.png` with `0` white halos.
-     - Browser tab favicons (`favicon.ico` `16/32/48px` multi-frame ICO and `assets/img/icons/favicon-32.png` `32×32` PNG) follow the sub-`140px` legibility rule in `02 — Brand Guidelines/Logo_Usage_Guidelines.md` (`InkWarmWhite` favicons `PL-0092` / `PL-0090`, or Deep Studio transparent per maintainer choice in Section 6).
+     - Browser tab favicons (`favicon.ico` `16/32/48px` multi-frame ICO and `assets/img/icons/favicon-32.png` `32×32` PNG) use the high-contrast `InkWarmWhite` favicons (`PL-0092` / `PL-0090`) per `02 — Brand Guidelines/Logo_Usage_Guidelines.md` and Section 6 Decision 2.
 2. **Zero CLS, Zero Markup Breakage & Strict CSP Compliance:**
    - All exact existing filenames, `2218:1520` (`1.4592:1`) proportions, and pixel dimensions (`1109×760`, `640×439`, `240×164`, `1200×630`, `180×180`, `192×192`, `512×512`, `32×32`, `16/32/48` `.ico`) are preserved, requiring zero breaking path changes in `index.html`, `site.webmanifest`, `assets/css/styles.css`, `assets/js/main.js`, or `vercel.json`.
    - Zero `style=""` attributes, zero `setAttribute('style', ...)` calls, and zero `vercel.json` CSP changes.
@@ -133,9 +133,9 @@ Update line `22` / `What still needs supplying` in `README.md`:
 | File Path | Action | Responsibility |
 |---|---|---|
 | `specs/007-deep-studio-logo/spec.md` | `create` | Full replacement specification, audit data, asset mapping, and done-when checks |
-| `.agents/build-logos.py` | `create` *(in implementation PR)* | Reproducible generator copying/deriving all 11 Deep Studio web/icon/OG assets from Brand Asset Library |
-| `assets/img/logo.png`, `logo-{1109,640,240}.webp` | `modify` *(in implementation PR)* | Replace retired `v00` hero & sticky nav logos with `PrimaryDeepStudio` (`0` halos) |
-| `assets/img/og.jpg` | `modify` *(in implementation PR)* | Replace retired `v00` OG card with `PL_Graphic_WebsiteOG_PrimaryDeepStudio_1200x630_v01.jpg` |
-| `favicon.ico`, `assets/img/icons/{favicon-32,apple-touch-icon,icon,icon-192,icon-512}.png` | `modify` *(in implementation PR)* | Replace retired `v00` favicons & PWA icons with Deep Studio + InkWarmWhite set |
-| `.agents/check.js` | `modify` *(in implementation PR)* | Validate preload/nav/hero/OG/icon/manifest dimensions and zero white-fringe halo regression |
-| `README.md` | `modify` *(in implementation PR)* | Document `PrimaryDeepStudio` logo build workflow (`.agents/build-logos.py`) |
+| `.agents/build-logos.py` | `create` | Reproducible generator copying/deriving all 11 Deep Studio web/icon/OG assets from Brand Asset Library |
+| `assets/img/logo.png`, `logo-{1109,640,240}.webp` | `modify` | Replace retired `v00` hero & sticky nav logos with `PrimaryDeepStudio` (`0` halos) |
+| `assets/img/og.jpg` | `modify` | Replace retired `v00` OG card with `PL_Graphic_WebsiteOG_PrimaryDeepStudio_1200x630_v01.jpg` |
+| `favicon.ico`, `assets/img/icons/{favicon-32,apple-touch-icon,icon,icon-192,icon-512}.png` | `modify` | Replace retired `v00` favicons & PWA icons with Deep Studio + InkWarmWhite set |
+| `.agents/check.js` | `modify` | Validate preload/nav/hero/OG/icon/manifest dimensions and zero white-fringe halo regression |
+| `README.md` | `modify` | Document `PrimaryDeepStudio` logo build workflow (`.agents/build-logos.py`) |
