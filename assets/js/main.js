@@ -295,7 +295,7 @@
     instagram: '<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r=".8"/>',
     youtube: '<rect x="2.5" y="5.5" width="19" height="13" rx="4"/><path d="M10 9.5v5l4.5-2.5z"/>',
     facebook: '<path d="M14 8h3V4.5h-3a4 4 0 0 0-4 4V11H7.5v3.5H10V21h3.5v-6.5H16l.5-3.5h-3V8.5A.5.5 0 0 1 14 8z"/>',
-    bandcamp: '<circle cx="12" cy="12" r="9.5"/><path fill="currentColor" fill-rule="evenodd" stroke="none" d="M4.64 14.32H10.12L12.67 9.6H7.2ZM14.3 11.41C13.69 11.41 13.37 11.89 13.37 12.62C13.37 13.31 13.71 13.83 14.3 13.83C14.97 13.83 15.22 13.22 15.22 12.62C15.22 12 14.91 11.41 14.3 11.41ZM12.67 9.6H13.4V11.35H13.41C13.61 11.02 14.03 10.81 14.4 10.81C15.44 10.81 15.95 11.64 15.95 12.64C15.95 13.56 15.5 14.43 14.52 14.43C14.07 14.43 13.59 14.31 13.37 13.86H13.36V14.33H12.67ZM18.64 12.05C18.58 11.64 18.29 11.41 17.89 11.41C17.51 11.41 16.98 11.62 16.98 12.66C16.98 13.23 17.22 13.83 17.85 13.83C18.28 13.83 18.57 13.54 18.64 13.05H19.37C19.24 13.94 18.71 14.43 17.85 14.43C16.82 14.43 16.25 13.66 16.25 12.66C16.25 11.62 16.79 10.81 17.88 10.81C18.65 10.81 19.3 11.21 19.37 12.05Z"/>'
+    bandcamp: '<path fill-rule="evenodd" d="M0 14.7H11.15L16.36 5.09H5.21ZM19.68 8.77C18.43 8.77 17.79 9.76 17.79 11.24C17.79 12.64 18.48 13.7 19.68 13.7C21.03 13.7 21.54 12.46 21.54 11.24C21.54 9.97 20.9 8.77 19.68 8.77ZM16.35 5.09H17.84V8.65H17.86C18.27 7.98 19.12 7.56 19.87 7.56C22 7.56 23.03 9.23 23.03 11.27C23.03 13.14 22.12 14.91 20.12 14.91C19.21 14.91 18.23 14.68 17.79 13.76H17.76V14.72H16.35ZM28.51 10.08C28.4 9.23 27.8 8.77 26.97 8.77C26.2 8.77 25.12 9.19 25.12 11.31C25.12 12.47 25.62 13.7 26.91 13.7C27.77 13.7 28.37 13.1 28.51 12.1H30C29.73 13.91 28.64 14.91 26.91 14.91C24.8 14.91 23.63 13.36 23.63 11.31C23.63 9.2 24.74 7.56 26.96 7.56C28.53 7.56 29.86 8.37 30 10.08Z"/>'
   };
   var SOCIAL_NAMES = {
     instagram: 'Instagram',
@@ -333,8 +333,15 @@
     var links = socialLinks(true);
     $$('[data-social]').forEach(function (host) {
       links.forEach(function (l) {
-        var a = el('a', { class: 'social-link', href: l.url, 'aria-label': 'Phantom Limbs on ' + l.name, rel: 'noopener' });
-        a.innerHTML = '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">' + ICONS[l.key] + '</svg>';
+        var a = el('a', {
+          class: 'social-link' + (l.key === 'bandcamp' ? ' social-link--bandcamp' : ''),
+          href: l.url,
+          'aria-label': 'Phantom Limbs on ' + l.name,
+          rel: 'noopener'
+        });
+        a.innerHTML = l.key === 'bandcamp'
+          ? '<svg aria-hidden="true" width="30" height="20" viewBox="0 0 30 20" fill="currentColor">' + ICONS.bandcamp + '</svg>'
+          : '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">' + ICONS[l.key] + '</svg>';
         host.appendChild(a);
       });
       if (!links.length) host.hidden = true;
