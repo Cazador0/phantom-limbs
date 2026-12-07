@@ -216,8 +216,18 @@ if (PL.playlist !== undefined && !Array.isArray(PL.playlist)) fail('playlist: mu
   if (v && v.reel !== undefined && typeof v.reel !== 'boolean') fail('watch[' + i + ']: reel must be boolean, got ' + JSON.stringify(v.reel));
 });
 
+function stripAssetQuery(rawUrl) {
+  var s = String(rawUrl || '').trim();
+  var q = s.indexOf('?');
+  if (q === -1) return s;
+  if (!/^v=[A-Za-z0-9._-]+$/.test(s.slice(q + 1))) return null;
+  return s.slice(0, q);
+}
+
 function readImageDims(relPath) {
-  var full = path.resolve(root, relPath.replace(/^\//, ''));
+  var clean = stripAssetQuery(relPath);
+  if (!clean) return null;
+  var full = path.resolve(root, clean.replace(/^\//, ''));
   if (full.indexOf(root + path.sep) !== 0 || !fs.existsSync(full) || !fs.statSync(full).isFile()) return null;
   var buf = fs.readFileSync(full);
   if (buf.length >= 24 && buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4E && buf[3] === 0x47) {
@@ -266,7 +276,9 @@ function checkImageDims(who, relPath, expW, expH) {
 }
 
 function readIcoSizes(relPath) {
-  var full = path.resolve(root, relPath.replace(/^\//, ''));
+  var clean = stripAssetQuery(relPath);
+  if (!clean) return null;
+  var full = path.resolve(root, clean.replace(/^\//, ''));
   if (full.indexOf(root + path.sep) !== 0 || !fs.existsSync(full) || !fs.statSync(full).isFile()) return null;
   var buf = fs.readFileSync(full);
   if (buf.length < 6 || buf.readUInt16LE(0) !== 0 || buf.readUInt16LE(2) !== 1) return null;
@@ -286,7 +298,9 @@ function readIcoSizes(relPath) {
 }
 
 function countPngWhiteFringe(relPath) {
-  var full = path.resolve(root, relPath.replace(/^\//, ''));
+  var clean = stripAssetQuery(relPath);
+  if (!clean) return null;
+  var full = path.resolve(root, clean.replace(/^\//, ''));
   if (full.indexOf(root + path.sep) !== 0 || !fs.existsSync(full) || !fs.statSync(full).isFile()) return null;
   var buf = fs.readFileSync(full);
   if (buf.length < 33 || buf[0] !== 0x89 || buf[1] !== 0x50 || buf[2] !== 0x4E || buf[3] !== 0x47) return null;
@@ -393,7 +407,9 @@ function checkLocalAsset(who, rawUrl) {
   var u = String(rawUrl || '').trim();
   if (!u) { fail(who + ': empty image URL'); return; }
   if (/^(?:https?:|data:)/i.test(u)) return;
-  var full = path.resolve(root, u.replace(/^\//, ''));
+  var clean = stripAssetQuery(u);
+  if (!clean) { fail(who + ': invalid asset query string: ' + u); return; }
+  var full = path.resolve(root, clean.replace(/^\//, ''));
   if (full.indexOf(root + path.sep) !== 0 || !fs.existsSync(full) || !fs.statSync(full).isFile()) {
     fail(who + ': file not found: ' + u);
   }
@@ -514,36 +530,53 @@ if (!/<aside\b[^>]*\bdata-player\b[^>]*>[\s\S]*?<audio\b[^>]*\bpreload="none"[^>
   fail('Missing <aside ... data-player> with <audio preload="none" data-player-audio> in index.html');
 }
 
-// 4. Logo, Open Graph, icon, manifest, and white-halo fringe checks
+// 4. Logo, Open Graph, icon, manifest, cache-sync, and white-halo fringe checks
 var preloadTag = null;
+var headIconCount = 0;
 var linkTagRe = /<link\b[^>]*>/gi, linkMatch;
 while ((linkMatch = linkTagRe.exec(html)) !== null) {
-  if (getAttr(linkMatch[0], 'rel') === 'preload' && getAttr(linkMatch[0], 'as') === 'image') {
+  var linkRel = String(getAttr(linkMatch[0], 'rel') || '').toLowerCase();
+  if (linkRel === 'preload' && String(getAttr(linkMatch[0], 'as') || '').toLowerCase() === 'image') {
     preloadTag = linkMatch[0];
-    break;
+  } else if (linkRel === 'icon' || linkRel === 'apple-touch-icon') {
+    headIconCount++;
+    var iconHref = getAttr(linkMatch[0], 'href');
+    if (!iconHref) fail('head-icon[' + headIconCount + ']: missing href');
+    else checkLocalAsset('head-icon[' + headIconCount + ']', iconHref);
   }
 }
+if (headIconCount < 4) fail('Expected at least 4 head icon <link> tags, found ' + headIconCount);
+
+var preloadHref = '', preloadSrcset = '', preloadSizes = '';
 if (!preloadTag) fail('Missing <link rel="preload" as="image"> in index.html');
 else {
-  var preloadHref = getAttr(preloadTag, 'href');
-  var preloadSrcset = getAttr(preloadTag, 'imagesrcset');
+  preloadHref = String(getAttr(preloadTag, 'href') || '').trim();
+  preloadSrcset = String(getAttr(preloadTag, 'imagesrcset') || '').trim();
+  preloadSizes = String(getAttr(preloadTag, 'imagesizes') || '').trim();
   if (!preloadHref) fail('hero-preload: missing href');
   else {
     checkLocalAsset('hero-preload', preloadHref);
     checkImageDims('hero-preload', preloadHref, 1109, 760);
   }
-  if (!preloadSrcset || !preloadSrcset.trim()) fail('hero-preload: missing imagesrcset');
-  else preloadSrcset.split(',').forEach(function (part) {
-    var tokens = part.trim().split(/\s+/);
-    var url = tokens[0], desc = tokens[1] || '';
-    checkLocalAsset('hero-preload', url);
-    var wm = /^([1-9]\d*)w$/.exec(desc);
-    if (wm) {
-      var pDims = readImageDims(url);
-      if (!pDims) fail('hero-preload: could not read dimensions of ' + url);
-      else if (pDims.width !== +wm[1]) fail('hero-preload: ' + url + ' width is ' + pDims.width + ', imagesrcset declares ' + wm[1] + 'w');
+  if (!preloadSrcset) fail('hero-preload: missing imagesrcset');
+  else {
+    var matchedPreloadHref = false;
+    preloadSrcset.split(',').forEach(function (part) {
+      var tokens = part.trim().split(/\s+/);
+      var url = tokens[0], desc = tokens[1] || '';
+      checkLocalAsset('hero-preload', url);
+      if (desc === '1109w' && url === preloadHref) matchedPreloadHref = true;
+      var wm = /^([1-9]\d*)w$/.exec(desc);
+      if (wm) {
+        var pDims = readImageDims(url);
+        if (!pDims) fail('hero-preload: could not read dimensions of ' + url);
+        else if (pDims.width !== +wm[1]) fail('hero-preload: ' + url + ' width is ' + pDims.width + ', imagesrcset declares ' + wm[1] + 'w');
+      }
+    });
+    if (preloadHref && !matchedPreloadHref) {
+      fail('hero-preload: href (' + preloadHref + ') does not match 1109w entry in imagesrcset (' + preloadSrcset + ')');
     }
-  });
+  }
 }
 
 var navLogoHtml = (/<a\s+class="nav__logo"[^>]*>([\s\S]*?)<\/a>/i.exec(html) || [])[1];
@@ -554,8 +587,23 @@ else if (!checkMediaTags('nav-logo', navLogoHtml.replace(/<!--[\s\S]*?-->/g, '')
 
 var heroLogoHtml = (/<h1\s+class="hero__logo"[^>]*>([\s\S]*?)<\/h1>/i.exec(html) || [])[1];
 if (!heroLogoHtml) fail('Missing <h1 class="hero__logo"> in index.html');
-else if (!checkMediaTags('hero-logo', heroLogoHtml.replace(/<!--[\s\S]*?-->/g, ''))) {
-  fail('hero-logo: missing <img> inside .hero__logo');
+else {
+  var cleanHeroLogo = heroLogoHtml.replace(/<!--[\s\S]*?-->/g, '');
+  if (!checkMediaTags('hero-logo', cleanHeroLogo)) {
+    fail('hero-logo: missing <img> inside .hero__logo');
+  }
+  var heroSourceMatch = /<source\b[^>]*type=["']image\/webp["'][^>]*>/i.exec(cleanHeroLogo);
+  if (!heroSourceMatch) fail('hero-logo: missing <source type="image/webp">');
+  else if (preloadTag) {
+    var heroSrcset = String(getAttr(heroSourceMatch[0], 'srcset') || '').trim();
+    var heroSizes = String(getAttr(heroSourceMatch[0], 'sizes') || '').trim();
+    if (heroSrcset !== preloadSrcset) {
+      fail('hero-preload imagesrcset (' + preloadSrcset + ') out of sync with .hero__logo <source srcset> (' + heroSrcset + ')');
+    }
+    if (heroSizes !== preloadSizes) {
+      fail('hero-preload imagesizes (' + preloadSizes + ') out of sync with .hero__logo <source sizes> (' + heroSizes + ')');
+    }
+  }
 }
 
 checkImageDims('og:image', 'assets/img/og.jpg', 1200, 630);
@@ -563,13 +611,28 @@ var ogImageUrl = (/<meta\s+property="og:image"\s+content="([^"]*)"/i.exec(html) 
 var twImageUrl = (/<meta\s+name="twitter:image"\s+content="([^"]*)"/i.exec(html) || [])[1];
 var ogImageW = (/<meta\s+property="og:image:width"\s+content="([^"]*)"/i.exec(html) || [])[1];
 var ogImageH = (/<meta\s+property="og:image:height"\s+content="([^"]*)"/i.exec(html) || [])[1];
-if (!/\/assets\/img\/og\.jpg$/i.test(String(ogImageUrl || ''))) fail('og:image meta does not point to assets/img/og.jpg');
-if (!/\/assets\/img\/og\.jpg$/i.test(String(twImageUrl || ''))) fail('twitter:image meta does not point to assets/img/og.jpg');
+var ogUrlRe = /\/assets\/img\/og\.jpg(\?v=[A-Za-z0-9._-]+)?$/i;
+var ogVer = (ogUrlRe.exec(String(ogImageUrl || '')) || [])[1] || '';
+var twVer = (ogUrlRe.exec(String(twImageUrl || '')) || [])[1] || '';
+if (!ogUrlRe.test(String(ogImageUrl || ''))) fail('og:image meta does not point to assets/img/og.jpg');
+if (!ogUrlRe.test(String(twImageUrl || ''))) fail('twitter:image meta does not point to assets/img/og.jpg');
 if (ogImageW !== '1200' || ogImageH !== '630') fail('og:image:width/height (' + ogImageW + 'x' + ogImageH + ') must be 1200x630');
+var schemaVer = '';
 try {
   var schemaImage = JSON.parse(schemaRaw || '{}').image;
-  if (!/\/assets\/img\/og\.jpg$/i.test(String(schemaImage || ''))) fail('#schema-json MusicGroup.image does not point to assets/img/og.jpg');
+  if (!ogUrlRe.test(String(schemaImage || ''))) fail('#schema-json MusicGroup.image does not point to assets/img/og.jpg');
+  else schemaVer = (ogUrlRe.exec(String(schemaImage || '')) || [])[1] || '';
 } catch (e) {}
+
+var mainOgMatches = [];
+var mainOgRe = /['"]assets\/img\/og\.jpg(\?v=[A-Za-z0-9._-]+)?['"]/gi, mainOgMatch;
+while ((mainOgMatch = mainOgRe.exec(mainJs)) !== null) {
+  mainOgMatches.push(mainOgMatch[1] || '');
+}
+if (mainOgMatches.length < 2) fail('assets/js/main.js: expected >= 2 assets/img/og.jpg references');
+if (ogVer !== twVer || ogVer !== schemaVer || mainOgMatches.some(function (v) { return v !== ogVer; })) {
+  fail('assets/img/og.jpg version suffix out of sync across og:image (' + ogVer + '), twitter:image (' + twVer + '), #schema-json (' + schemaVer + '), and main.js (' + JSON.stringify(mainOgMatches) + ')');
+}
 
 var icoSizes = readIcoSizes('favicon.ico');
 if (!icoSizes) fail('favicon.ico: missing or invalid multi-resolution ICO header');
@@ -594,6 +657,23 @@ try {
   });
 } catch (e) {
   fail('Could not read or parse site.webmanifest: ' + e.message);
+}
+
+try {
+  var vercelCfg = JSON.parse(fs.readFileSync(path.join(root, 'vercel.json'), 'utf8'));
+  var headerRules = Array.isArray(vercelCfg.headers) ? vercelCfg.headers : [];
+  function getCacheHeader(sourcePattern) {
+    var rule = headerRules.find(function (r) { return r && r.source === sourcePattern; });
+    if (!rule || !Array.isArray(rule.headers)) return null;
+    var h = rule.headers.find(function (x) { return x && String(x.key || '').toLowerCase() === 'cache-control'; });
+    return h ? String(h.value || '') : null;
+  }
+  var imgCache = getCacheHeader('/assets/img/(.*)');
+  var fontCache = getCacheHeader('/assets/fonts/(.*)');
+  if (!imgCache || imgCache.indexOf('max-age=86400') === -1) fail('vercel.json: /assets/img/(.*) Cache-Control must include max-age=86400 (got ' + JSON.stringify(imgCache) + ')');
+  if (!fontCache || fontCache.indexOf('max-age=2592000') === -1) fail('vercel.json: /assets/fonts/(.*) Cache-Control must include max-age=2592000 (got ' + JSON.stringify(fontCache) + ')');
+} catch (e) {
+  fail('Could not read or parse vercel.json: ' + e.message);
 }
 
 ['assets/img/logo.png', 'assets/img/icons/icon.png', 'assets/img/icons/favicon-32.png'].forEach(function (rel) {
