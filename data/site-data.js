@@ -12,20 +12,38 @@ window.PL = {
    * into "Past Performances" on its own, and fills the "Next show" line
    * in the hero.
    *
-   *   date    "YYYY-MM-DD"                      required
-   *   venue   "Venue name"                      required
-   *   city    "Dallas, TX"                      required
-   *   time    "8:00 PM"                         optional
-   *   url     "https://tickets.example/..."     optional (ticket or event link)
-   *   linkText "Details"                        optional, the link's words (default "Tickets")
-   *   support "Artist name"                     optional, shown as "with Artist name"
-   *   status  "confirmed" | "sold-out" | "cancelled"   optional, default "confirmed"
+   *   date         "YYYY-MM-DD"                      required (Central time)
+   *   endDate      "YYYY-MM-DD"                      optional, for multi-day festivals/runs
+   *   venue        "Venue name"                      required
+   *   city         "Dallas, TX"                      required
+   *   time         "8:00 PM" or "7–10 PM"            optional (dashes normalize to –)
+   *   doors        "7:00 PM"                         optional, shown as "Doors 7:00 PM"
+   *   venueSite    "guitarsandgrowlers.com" | true | "google:Custom Query"
+   *                                                  optional, links venue name (and "Venue Info"
+   *                                                  when url is empty) to its Google Search profile
+   *   support      "Artist name"                     optional, shown as "with Artist name"
+   *   supportSite  "artist.com" | true | "google:…"  optional, links support artist to its
+   *                                                  Google Search profile
+   *   url          "https://tickets.example/..."     optional ticket/event URL, OR shorthand:
+   *                  "google:guitarsandgrowlers.com"   -> Google Search profile for website
+   *                  "google:Name | domain.com"        -> Google Search profile for Name + domain
+   *   linkText     "Details"                         optional, right-side link label
+   *                                                  (default "Tickets", or "Venue Info" if
+   *                                                  only venueSite is set)
+   *   status       "confirmed" | "sold-out" | "cancelled"   optional, default "confirmed"
    *
-   * Example:
-   *   { date: "2027-01-16", venue: "Venue name", city: "Dallas, TX", time: "8:00 PM", url: "", status: "confirmed" },
+   * Tip: Pasting a raw https://www.google.com/search?q=... URL also works and is
+   * automatically stripped of browser tracking parameters.
    */
   shows: [
+    { date: "2027-01-08", venue: "Growl Records", city: "Arlington, TX",
+      venueSite: true, status: "confirmed" },
+    { date: "2027-02-19", venue: "Bad Habits", city: "Denton, TX",
+      venueSite: "google:Bad Habits Music and Events Denton, TX", status: "confirmed" },
+    { date: "2027-02-20", endDate: "2027-02-21", venue: "Rockin' Winter Music Festival", city: "Dallas, TX",
+      venueSite: "rockinwinter.com", status: "confirmed" },
     { date: "2026-11-14", venue: "Guitars & Growlers", city: "Flower Mound, TX", time: "7–10 PM",
+      venueSite: "guitarsandgrowlers.com",
       support: "Jeffrey Michael Widman",
       url: "https://www.facebook.com/photo?fbid=122098164825549757&set=a.122098165113549757", linkText: "Details", status: "confirmed" }
   ],
@@ -117,12 +135,13 @@ window.PL = {
   /*
    * SOCIAL LINKS
    * The band's profile URLs. An empty link hides its icon everywhere
-   * (header, phone menu and footer).
+   * (header, phone menu, footer, and Shows follow-links).
    */
   social: {
     instagram: "https://www.instagram.com/phantomlimbsdallas/",
     youtube: "https://www.youtube.com/@phantomlimbsdallas",
-    facebook: "https://www.facebook.com/phantomlimbsdallas"
+    facebook: "https://www.facebook.com/phantomlimbsdallas",
+    bandcamp: "https://phantomlimbsdallas.bandcamp.com/album/phantom-limbs"
   },
 
   /*

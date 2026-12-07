@@ -294,19 +294,43 @@
   var ICONS = {
     instagram: '<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r=".8"/>',
     youtube: '<rect x="2.5" y="5.5" width="19" height="13" rx="4"/><path d="M10 9.5v5l4.5-2.5z"/>',
-    facebook: '<path d="M14 8h3V4.5h-3a4 4 0 0 0-4 4V11H7.5v3.5H10V21h3.5v-6.5H16l.5-3.5h-3V8.5A.5.5 0 0 1 14 8z"/>'
+    facebook: '<path d="M14 8h3V4.5h-3a4 4 0 0 0-4 4V11H7.5v3.5H10V21h3.5v-6.5H16l.5-3.5h-3V8.5A.5.5 0 0 1 14 8z"/>',
+    bandcamp: '<circle cx="12" cy="12" r="9.5"/><path fill="currentColor" fill-rule="evenodd" stroke="none" d="M4.64 14.32H10.12L12.67 9.6H7.2ZM14.3 11.41C13.69 11.41 13.37 11.89 13.37 12.62C13.37 13.31 13.71 13.83 14.3 13.83C14.97 13.83 15.22 13.22 15.22 12.62C15.22 12 14.91 11.41 14.3 11.41ZM12.67 9.6H13.4V11.35H13.41C13.61 11.02 14.03 10.81 14.4 10.81C15.44 10.81 15.95 11.64 15.95 12.64C15.95 13.56 15.5 14.43 14.52 14.43C14.07 14.43 13.59 14.31 13.37 13.86H13.36V14.33H12.67ZM18.64 12.05C18.58 11.64 18.29 11.41 17.89 11.41C17.51 11.41 16.98 11.62 16.98 12.66C16.98 13.23 17.22 13.83 17.85 13.83C18.28 13.83 18.57 13.54 18.64 13.05H19.37C19.24 13.94 18.71 14.43 17.85 14.43C16.82 14.43 16.25 13.66 16.25 12.66C16.25 11.62 16.79 10.81 17.88 10.81C18.65 10.81 19.3 11.21 19.37 12.05Z"/>'
   };
-  var SOCIAL_NAMES = { instagram: 'Instagram', youtube: 'YouTube', facebook: 'Facebook' };
+  var SOCIAL_NAMES = {
+    instagram: 'Instagram',
+    youtube: 'YouTube',
+    facebook: 'Facebook',
+    bandcamp: 'Bandcamp'
+  };
 
-  function socialLinks() {
+  function isPreviewShows() {
+    return /(?:^\?|&)preview=shows(?:&|$)/.test(window.location.search || '');
+  }
+
+  function isBandProfileUrl(key, url) {
+    var u;
+    try { u = new URL(url); } catch (e) { return false; }
+    if (u.protocol !== 'https:') return false;
+    var host = u.hostname.replace(/^www\./i, '').toLowerCase();
+    var path = u.pathname.replace(/\/+$/, '');
+    if (key === 'bandcamp' && host === 'bandcamp.com' && !path) return false;
+    return !!path || host !== key + '.com';
+  }
+
+  function socialLinks(includePreview) {
     var s = PL.social || {};
-    return Object.keys(SOCIAL_NAMES)
+    var list = Object.keys(SOCIAL_NAMES)
       .map(function (k) { return { key: k, name: SOCIAL_NAMES[k], url: safeUrl(s[k]) }; })
       .filter(function (x) { return x.url; });
+    if (includePreview && isPreviewShows() && !safeUrl(s.bandcamp)) {
+      list.push({ key: 'bandcamp', name: 'Bandcamp', url: 'https://bandcamp.com/', isPreview: true });
+    }
+    return list;
   }
 
   function initSocial() {
-    var links = socialLinks();
+    var links = socialLinks(true);
     $$('[data-social]').forEach(function (host) {
       links.forEach(function (l) {
         var a = el('a', { class: 'social-link', href: l.url, 'aria-label': 'Phantom Limbs on ' + l.name, rel: 'noopener' });
@@ -383,7 +407,7 @@
   }
 
   /* ------------------------------------------------------------------
-     Shows
+     Shows + Google Search profile links
      ------------------------------------------------------------------ */
   function parseDate(str) {
     var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(str || ''));
@@ -392,52 +416,399 @@
     return d.getMonth() === +m[2] - 1 ? d : null;
   }
   function fmt(date, opts) { return date.toLocaleDateString('en-US', opts); }
-  function todayCentral() {
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+  function isoDate(d) {
+    return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+  }
+  function addDays(d, n) {
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+  }
+
+  function nowCentral() {
     try {
       var map = {};
-      new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', year: 'numeric', month: '2-digit', day: '2-digit' })
-        .formatToParts(new Date()).forEach(function (p) { map[p.type] = p.value; });
+      new Intl.DateTimeFormat('en-US', {
+        timeZone: 'America/Chicago',
+        year: 'numeric', month: '2-digit', day: '2-digit',
+        hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+      }).formatToParts(new Date()).forEach(function (p) { map[p.type] = p.value; });
       var d = parseDate(map.year + '-' + map.month + '-' + map.day);
-      if (d) return d;
+      var hr = parseInt(map.hour, 10), min = parseInt(map.minute, 10);
+      if (d && !isNaN(hr) && !isNaN(min)) return { today: d, minutes: hr * 60 + min };
     } catch (e) {}
-    var fallback = new Date(); fallback.setHours(0, 0, 0, 0);
-    return fallback;
+    var fb = new Date();
+    var mins = fb.getHours() * 60 + fb.getMinutes();
+    fb.setHours(0, 0, 0, 0);
+    return { today: fb, minutes: mins };
+  }
+
+  function chicagoOffset(y, m, d, hr) {
+    try {
+      var utc = new Date(Date.UTC(y, m - 1, d, hr || 18, 0, 0));
+      var parts = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', timeZoneName: 'longOffset' }).formatToParts(utc);
+      var tz = '';
+      parts.forEach(function (p) { if (p.type === 'timeZoneName') tz = p.value; });
+      var match = /GMT([+-]\d{2}:\d{2})/.exec(tz);
+      if (match) return match[1];
+    } catch (e) {}
+    return '-06:00';
+  }
+
+  function isoDateTime(d, hr, min) {
+    return isoDate(d) + 'T' + pad2(hr) + ':' + pad2(min) + ':00' + chicagoOffset(d.getFullYear(), d.getMonth() + 1, d.getDate(), hr);
+  }
+
+  function normalizeDash(str) {
+    return String(str || '').trim().replace(/\s*[–—-]{1,2}\s*/g, function (m, off, full) {
+      var before = full.slice(0, off), after = full.slice(off + m.length);
+      return /[a-z]/i.test(before.slice(-1)) || (/^[a-z]/i.test(after) && !/^(am|pm)\b/i.test(after)) ? ' – ' : '–';
+    });
+  }
+
+  function to24h(h, m, mer) {
+    var hr = +h, min = +(m || 0);
+    if (min > 59) return null;
+    if (mer) {
+      var up = mer.toUpperCase();
+      if (hr < 1 || hr > 12) return null;
+      if (up === 'AM') hr = hr === 12 ? 0 : hr;
+      else hr = hr === 12 ? 12 : hr + 12;
+    } else if (hr > 23) {
+      return null;
+    }
+    return { hour: hr, min: min };
+  }
+
+  function parseShowTimes(str) {
+    var s = String(str || '').trim().replace(/\s*[–—-]{1,2}\s*/g, '–');
+    if (!s) return null;
+    var tok = '(\\d{1,2})(?::(\\d{2}))?\\s*(am|pm)?';
+    var rangeRe = new RegExp('^' + tok + '–' + tok + '$', 'i');
+    var singleRe = new RegExp('^' + tok + '$', 'i');
+    var m = rangeRe.exec(s);
+    if (m) {
+      var startMer = m[3] || m[6] || '';
+      var endMer = m[6] || '';
+      if (!startMer && !endMer && (+m[1] > 23 || +m[4] > 23)) return null;
+      var st = to24h(m[1], m[2], startMer);
+      var en = to24h(m[4], m[5], endMer);
+      if (!st || !en) return null;
+      var crosses = (en.hour * 60 + en.min) <= (st.hour * 60 + st.min);
+      return { startHour: st.hour, startMin: st.min, endHour: en.hour, endMin: en.min, crossesMidnight: crosses };
+    }
+    m = singleRe.exec(s);
+    if (m) {
+      var one = to24h(m[1], m[2], m[3]);
+      if (!one) return null;
+      return { startHour: one.hour, startMin: one.min, endHour: null, endMin: null, crossesMidnight: false };
+    }
+    return null;
+  }
+
+  function cleanSiteHost(raw) {
+    var s = String(raw || '').trim();
+    if (!s || /\s/.test(s) || /^(?:javascript|data|vbscript|file|http):/i.test(s) || s.indexOf('//') === 0) return null;
+    var u;
+    try { u = new URL(/^https:\/\//i.test(s) ? s : 'https://' + s); } catch (e) { return null; }
+    if (u.protocol !== 'https:') return null;
+    var domain = u.hostname.replace(/^www\./i, '').toLowerCase();
+    if (!domain || domain.indexOf('.') === -1 || !/^[a-z0-9.-]+$/.test(domain)) return null;
+    var cleanPath = u.pathname && u.pathname !== '/' ? u.pathname : '';
+    return { url: 'https://' + domain + cleanPath, domain: domain };
+  }
+
+  function encodeQueryParam(v) {
+    return encodeURIComponent(v).replace(/'/g, '%27');
+  }
+
+  function googleProfileUrl(opts) {
+    var parts = [];
+    var seen = '';
+    function add(val) {
+      var v = String(val || '').trim();
+      if (!v) return;
+      if (seen.toLowerCase().indexOf(v.toLowerCase()) !== -1) return;
+      parts.push(v);
+      seen += ' ' + v;
+    }
+    add(opts && opts.name);
+    add(opts && opts.city);
+    add(opts && opts.domain);
+    var q = parts.join(' ').trim();
+    return q ? 'https://www.google.com/search?q=' + encodeQueryParam(q) : '';
+  }
+
+  function cleanGoogleUrl(rawUrl) {
+    var u;
+    try { u = new URL(String(rawUrl || '').trim()); } catch (e) { return ''; }
+    if (u.protocol !== 'https:') return '';
+    var host = u.hostname.replace(/^www\./i, '').toLowerCase();
+    if ((host === 'g.co' && /^\/kgs\/[A-Za-z0-9_-]+$/.test(u.pathname)) ||
+        (host === 'share.google' && /^\/[A-Za-z0-9_-]+$/.test(u.pathname))) {
+      return u.origin + u.pathname;
+    }
+    if (/^google\.[a-z.]+$/.test(host) && u.pathname === '/search') {
+      var out = [];
+      ['q', 'kgmid', 'ludocid', 'ibp'].forEach(function (k) {
+        var val = u.searchParams.get(k);
+        if (val && val.trim()) out.push(k + '=' + encodeQueryParam(val.trim()));
+      });
+      return out.length ? 'https://www.google.com/search?' + out.join('&') : '';
+    }
+    return '';
+  }
+
+  function resolveUrl(raw, context) {
+    var s = String(raw || '').trim();
+    if (!s) return { href: '', isGoogleProfile: false, canonicalUrl: '' };
+    if (/^google:/i.test(s)) {
+      var spec = s.slice(7).trim();
+      if (!spec) return { href: '', isGoogleProfile: false, canonicalUrl: '' };
+      var bar = spec.indexOf('|');
+      if (bar >= 0) {
+        var left = spec.slice(0, bar).trim();
+        var right = spec.slice(bar + 1).trim();
+        var rightHost = cleanSiteHost(right);
+        if (rightHost) {
+          return {
+            href: googleProfileUrl({ name: left || (context && context.name), city: left ? '' : (context && context.city), domain: rightHost.domain }),
+            isGoogleProfile: true,
+            canonicalUrl: rightHost.url
+          };
+        }
+        return { href: googleProfileUrl({ name: [left, right].filter(Boolean).join(' ') }), isGoogleProfile: true, canonicalUrl: '' };
+      }
+      var hostInfo = cleanSiteHost(spec);
+      if (hostInfo) {
+        return {
+          href: googleProfileUrl({ name: context && context.name, city: context && context.city, domain: hostInfo.domain }),
+          isGoogleProfile: true,
+          canonicalUrl: hostInfo.url
+        };
+      }
+      return { href: googleProfileUrl({ name: spec }), isGoogleProfile: true, canonicalUrl: '' };
+    }
+    var gUrl = cleanGoogleUrl(s);
+    if (gUrl) return { href: gUrl, isGoogleProfile: true, canonicalUrl: '' };
+    var safe = safeUrl(s);
+    return { href: safe, isGoogleProfile: false, canonicalUrl: safe };
+  }
+
+  function resolveEntityProfile(spec, name, city) {
+    if (spec === true) return { href: googleProfileUrl({ name: name, city: city }), canonicalUrl: '' };
+    if (typeof spec !== 'string' || !spec.trim()) return { href: '', canonicalUrl: '' };
+    var trimmed = spec.trim();
+    if (/^google:/i.test(trimmed) || cleanGoogleUrl(trimmed)) {
+      var res = resolveUrl(trimmed, { name: name, city: city });
+      return { href: res.href, canonicalUrl: res.canonicalUrl };
+    }
+    var hostInfo = cleanSiteHost(trimmed);
+    if (!hostInfo) return { href: '', canonicalUrl: '' };
+    return {
+      href: googleProfileUrl({ name: name, city: city, domain: hostInfo.domain }),
+      canonicalUrl: hostInfo.url
+    };
+  }
+
+  function formatShowDates(s, refYear) {
+    var diffYear = s.when.getFullYear() !== refYear || (s.endWhen && s.endWhen.getFullYear() !== refYear);
+    if (s.endWhen && s.endWhen > s.when) {
+      var sameYear = s.when.getFullYear() === s.endWhen.getFullYear();
+      var sameMonth = sameYear && s.when.getMonth() === s.endWhen.getMonth();
+      var dateText;
+      if (sameMonth) {
+        dateText = fmt(s.when, { month: 'short' }) + ' ' + s.when.getDate() + '–' + s.endWhen.getDate() + (diffYear ? ', ' + s.endWhen.getFullYear() : '');
+      } else if (sameYear) {
+        dateText = fmt(s.when, { month: 'short', day: 'numeric' }) + ' – ' + fmt(s.endWhen, { month: 'short', day: 'numeric' }) + (diffYear ? ', ' + s.endWhen.getFullYear() : '');
+      } else {
+        dateText = fmt(s.when, { month: 'short', day: 'numeric', year: 'numeric' }) + ' – ' + fmt(s.endWhen, { month: 'short', day: 'numeric', year: 'numeric' });
+      }
+      var weekdaySpan = fmt(s.when, { weekday: 'short' }) + '–' + fmt(s.endWhen, { weekday: 'short' });
+      return { dateText: dateText, ariaDate: fmt(s.when, { month: 'long', day: 'numeric' }) + ' to ' + fmt(s.endWhen, { month: 'long', day: 'numeric', year: diffYear ? 'numeric' : undefined }), weekdaySpan: weekdaySpan };
+    }
+    var singleOpts = { weekday: 'short', month: 'short', day: 'numeric' };
+    if (diffYear) singleOpts.year = 'numeric';
+    var ariaOpts = { month: 'long', day: 'numeric' };
+    if (diffYear) ariaOpts.year = 'numeric';
+    return { dateText: fmt(s.when, singleOpts), ariaDate: fmt(s.when, ariaOpts), weekdaySpan: '' };
+  }
+
+  function previewShowsFixtures(today) {
+    var d1 = today;
+    var d2 = new Date(today.getFullYear() + 1, 0, 16);
+    var d3 = new Date(today.getFullYear() + 1, 1, 20);
+    return [
+      { date: isoDate(d1), venue: 'Deep Ellum Art Co.', city: 'Dallas, TX', doors: '7:00 PM', time: '8–11 PM', venueSite: 'deepellumarthouse.com', support: 'Guest Act', supportSite: true, url: 'https://www.prekindle.com/', status: 'confirmed' },
+      { date: isoDate(d2), venue: 'Trees Dallas', city: 'Dallas, TX', time: '9 PM – 1 AM', venueSite: 'treesdallas.com', status: 'confirmed' },
+      { date: isoDate(d3), endDate: isoDate(addDays(d3, 1)), venue: 'Sample Winter Fest', city: 'Dallas, TX', venueSite: true, status: 'sold-out' }
+    ];
+  }
+
+  function normalizeShow(s) {
+    var when = parseDate(s && s.date);
+    if (!when || !s || !String(s.venue || '').trim()) return null;
+    var endWhen = s.endDate ? parseDate(s.endDate) : null;
+    if (endWhen && endWhen <= when) endWhen = null;
+    var lastDay = endWhen || when;
+    var times = parseShowTimes(s.time);
+    var doorsTimes = parseShowTimes(s.doors);
+    var venueProfile = resolveEntityProfile(s.venueSite, s.venue, s.city);
+    var supportProfile = s.support ? resolveEntityProfile(s.supportSite, s.support, s.city) : { href: '', canonicalUrl: '' };
+    var ticketLink = resolveUrl(s.url, { name: s.venue, city: s.city });
+    return Object.assign({}, s, {
+      when: when,
+      endWhen: endWhen,
+      lastDay: lastDay,
+      times: times,
+      doorsTimes: doorsTimes,
+      venueProfile: venueProfile,
+      supportProfile: supportProfile,
+      ticketLink: ticketLink
+    });
   }
 
   function initShows() {
-    var today = todayCentral();
-    var all = (Array.isArray(PL.shows) ? PL.shows : [])
-      .map(function (s) { return Object.assign({}, s, { when: parseDate(s && s.date) }); })
-      .filter(function (s) { return s.when && s.venue; });
-    var upcoming = all.filter(function (s) { return s.when >= today; }).sort(function (a, b) { return a.when - b.when; });
-    var past = all.filter(function (s) { return s.when < today && s.status !== 'cancelled'; }).sort(function (a, b) { return b.when - a.when; });
-    var live = upcoming.filter(function (s) { return s.status !== 'cancelled'; });
+    var now = nowCentral();
+    var today = now.today;
+    var yesterday = addDays(today, -1);
+    var refYear = today.getFullYear();
+
+    function isUpcomingShow(s) {
+      if (s.lastDay > today) return true;
+      if (s.lastDay.getTime() === today.getTime()) {
+        if (s.times && s.times.endHour != null && !s.times.crossesMidnight) {
+          return now.minutes <= s.times.endHour * 60 + s.times.endMin;
+        }
+        return true;
+      }
+      if (s.lastDay.getTime() === yesterday.getTime() && s.times && s.times.crossesMidnight) {
+        return now.minutes <= s.times.endHour * 60 + s.times.endMin;
+      }
+      return false;
+    }
+
+    var all = (Array.isArray(PL.shows) ? PL.shows : []).map(normalizeShow).filter(Boolean);
+    var upcoming = all.filter(isUpcomingShow).sort(function (a, b) { return a.when - b.when; });
+    var past = all.filter(function (s) { return !isUpcomingShow(s) && s.status !== 'cancelled'; }).sort(function (a, b) { return b.when - a.when; });
+
+    var displayUpcoming = upcoming;
+    if (!displayUpcoming.length && isPreviewShows()) {
+      displayUpcoming = previewShowsFixtures(today).map(normalizeShow).filter(Boolean);
+    }
+    var live = displayUpcoming.filter(function (s) { return s.status !== 'cancelled'; });
 
     // Upcoming list
     var list = $('[data-upcoming]');
-    upcoming.forEach(function (s) {
-      var meta = [s.city, s.time].filter(Boolean).join(' · ');
-      var badge = s.status === 'cancelled' ? 'Cancelled' : s.status === 'sold-out' ? 'Sold out' : '';
-      var url = s.status === 'cancelled' ? '' : safeUrl(s.url);
-      var linkText = s.linkText || (s.status === 'sold-out' ? 'Details' : 'Tickets');
-      var li = el('li', { class: 'show' + (s.status === 'cancelled' ? ' show--cancelled' : '') }, [
-        el('span', { class: 'show__date', text: fmt(s.when, { weekday: 'short', month: 'short', day: 'numeric' }) }),
-        el('span', { class: 'show__where' }, [
-          el('span', { text: s.venue }),
-          s.support ? el('span', { class: 'show__support', text: 'with ' + s.support }) : null,
+    displayUpcoming.forEach(function (s) {
+      var cancelled = s.status === 'cancelled';
+      var dates = formatShowDates(s, refYear);
+      var timeParts = [];
+      if (dates.weekdaySpan) timeParts.push(dates.weekdaySpan);
+      if (s.time) timeParts.push(normalizeDash(s.time));
+      var timeText = timeParts.join(' · ');
+      var isToday = !cancelled && s.when <= today && today <= s.lastDay;
+      var tonightLabel = s.endWhen || now.minutes < 17 * 60 ? 'Today' : 'Tonight';
+      var dtAttr = s.times ? isoDateTime(s.when, s.times.startHour, s.times.startMin) : isoDate(s.when);
+
+      var whenNode = el('div', { class: 'show__when' }, [
+        el('time', { class: 'show__date', datetime: dtAttr, text: dates.dateText }),
+        timeText ? el('span', { class: 'show__time', text: timeText }) : null,
+        isToday ? el('span', { class: 'show__tonight', text: tonightLabel }) : null
+      ]);
+
+      var venueHref = !cancelled && s.venueProfile.href;
+      var venueNode = el('span', { class: 'show__venue' }, [
+        venueHref
+          ? el('a', {
+              class: 'show__venue-link',
+              href: venueHref,
+              target: '_blank',
+              rel: 'noopener',
+              text: s.venue,
+              'aria-label': s.venue + ' — Google Search profile (opens in new tab)'
+            })
+          : el('span', { text: s.venue })
+      ]);
+
+      var supportNode = null;
+      if (s.support) {
+        var supportHref = !cancelled && s.supportProfile.href;
+        supportNode = el('span', { class: 'show__support' }, [
+          document.createTextNode('with '),
+          supportHref
+            ? el('a', {
+                class: 'show__inline-link',
+                href: supportHref,
+                target: '_blank',
+                rel: 'noopener',
+                text: s.support,
+                'aria-label': s.support + ' — Google Search profile (opens in new tab)'
+              })
+            : document.createTextNode(s.support)
+        ]);
+      }
+
+      var meta = [s.city, s.doors ? 'Doors ' + normalizeDash(s.doors) : ''].filter(Boolean).join(' · ');
+      var badge = cancelled ? 'Cancelled' : s.status === 'sold-out' ? 'Sold out' : '';
+
+      var ctaHref = '', ctaIsGoogle = false, ctaIsDefaultVenue = false;
+      if (!cancelled) {
+        if (s.ticketLink.href) {
+          ctaHref = s.ticketLink.href;
+          ctaIsGoogle = s.ticketLink.isGoogleProfile;
+        } else if (s.venueProfile.href) {
+          ctaHref = s.venueProfile.href;
+          ctaIsGoogle = true;
+          ctaIsDefaultVenue = true;
+        }
+      }
+      var linkText = s.linkText || (s.status === 'sold-out' ? 'Details' : (ctaIsDefaultVenue || ctaIsGoogle ? 'Venue Info' : 'Tickets'));
+      var ctaExternal = /^https?:/i.test(ctaHref);
+      var linkNode = ctaHref ? el('a', {
+        class: 'show__link',
+        href: ctaHref,
+        target: ctaExternal ? '_blank' : null,
+        rel: ctaExternal ? 'noopener' : null,
+        text: linkText + (ctaExternal ? ' ↗' : ' →'),
+        'aria-label': linkText + ' for ' + s.venue + ', ' + dates.ariaDate + (ctaExternal ? ' (opens in new tab)' : '')
+      }) : null;
+
+      var li = el('li', { class: 'show' + (cancelled ? ' show--cancelled' : '') }, [
+        whenNode,
+        el('div', { class: 'show__where' }, [
+          venueNode,
+          supportNode,
           meta ? el('span', { class: 'show__meta', text: meta }) : null
         ]),
         badge ? el('span', { class: 'show__badge', text: badge }) : null,
-        url ? el('a', { class: 'show__link', href: url, rel: 'noopener', text: linkText + ' →', 'aria-label': linkText + ' for ' + s.venue + ', ' + fmt(s.when, { month: 'long', day: 'numeric' }) }) : null
+        linkNode
       ]);
       list.appendChild(li);
     });
-    show($('[data-no-shows]'), !upcoming.length);
+    show($('[data-no-shows]'), !displayUpcoming.length);
 
     // Past performances
     var pastList = $('[data-past]');
     past.forEach(function (s) {
-      pastList.appendChild(el('li', { text: [fmt(s.when, { month: 'short', day: 'numeric', year: 'numeric' }), s.venue, s.city].filter(Boolean).join(' · ') }));
+      var pastDate = s.endWhen && s.endWhen > s.when
+        ? formatShowDates(s, 0).dateText
+        : fmt(s.when, { month: 'short', day: 'numeric', year: 'numeric' });
+      var children = [el('time', { datetime: isoDate(s.when), text: pastDate })];
+      children.push(document.createTextNode(' · '));
+      if (s.venueProfile.href) {
+        children.push(el('a', {
+          class: 'past__venue-link',
+          href: s.venueProfile.href,
+          target: '_blank',
+          rel: 'noopener',
+          text: s.venue,
+          'aria-label': s.venue + ' — Google Search profile (opens in new tab)'
+        }));
+      } else {
+        children.push(document.createTextNode(s.venue));
+      }
+      if (s.city) children.push(document.createTextNode(' · ' + s.city));
+      pastList.appendChild(el('li', {}, children));
     });
     show($('[data-past-wrap]'), past.length > 0);
 
@@ -445,7 +816,12 @@
     var chip = $('[data-next-show]');
     if (chip && live.length) {
       var n = live[0];
-      $('[data-next-show-text]', chip).textContent = [fmt(n.when, { weekday: 'short', month: 'short', day: 'numeric' }), [n.venue, n.city].filter(Boolean).join(', ')].join(' · ');
+      var nextDates = formatShowDates(n, refYear);
+      var nextWhen = nextDates.weekdaySpan ? nextDates.dateText + ' (' + nextDates.weekdaySpan + ')' : nextDates.dateText;
+      var parts = [nextWhen];
+      if (n.time) parts.push(normalizeDash(n.time));
+      parts.push([n.venue, n.city].filter(Boolean).join(', '));
+      $('[data-next-show-text]', chip).textContent = parts.join(' · ');
       chip.hidden = false;
     }
 
@@ -1124,24 +1500,36 @@
           member: { '@type': 'Person', name: ($('.band-member__name', li) || {}).textContent || '' }
         };
       }),
-      sameAs: socialLinks().map(function (l) { return l.url; })
+      sameAs: socialLinks(false)
+        .filter(function (l) { return !l.isPreview && isBandProfileUrl(l.key, l.url); })
+        .map(function (l) { return l.url; })
     };
     if (!group.sameAs.length) delete group.sameAs;
     delete group['@context'];
     group.foundingLocation.address = { '@type': 'PostalAddress', addressLocality: 'Dallas', addressRegion: 'TX', addressCountry: 'US' };
     var events = upcoming.map(function (s) {
-      var pad = function (n) { return (n < 10 ? '0' : '') + n; };
+      var venueLoc = { '@type': 'MusicVenue', name: s.venue, address: s.city || undefined };
+      if (s.venueProfile && s.venueProfile.canonicalUrl) venueLoc.sameAs = s.venueProfile.canonicalUrl;
       var ev = {
         '@type': 'MusicEvent',
         name: 'Phantom Limbs at ' + s.venue,
-        startDate: s.when.getFullYear() + '-' + pad(s.when.getMonth() + 1) + '-' + pad(s.when.getDate()),
+        startDate: s.times ? isoDateTime(s.when, s.times.startHour, s.times.startMin) : isoDate(s.when),
         eventStatus: 'https://schema.org/' + (s.status === 'cancelled' ? 'EventCancelled' : 'EventScheduled'),
         eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
-        location: { '@type': 'MusicVenue', name: s.venue, address: s.city || undefined },
+        location: venueLoc,
         performer: [{ '@type': 'MusicGroup', name: 'Phantom Limbs', url: site }].concat(s.support ? [{ '@type': 'PerformingGroup', name: s.support }] : [])
       };
-      var url = safeUrl(s.url);
-      if (url) ev.offers = { '@type': 'Offer', url: url, availability: 'https://schema.org/' + (s.status === 'sold-out' ? 'SoldOut' : 'InStock') };
+      if (s.endWhen && s.endWhen > s.when) {
+        ev.endDate = (s.times && s.times.endHour != null) ? isoDateTime(s.endWhen, s.times.endHour, s.times.endMin) : isoDate(s.endWhen);
+      } else if (s.times && s.times.endHour != null) {
+        ev.endDate = isoDateTime(s.times.crossesMidnight ? addDays(s.when, 1) : s.when, s.times.endHour, s.times.endMin);
+      }
+      if (s.doorsTimes) {
+        ev.doorTime = isoDateTime(s.when, s.doorsTimes.startHour, s.doorsTimes.startMin);
+      }
+      if (s.status !== 'cancelled' && s.ticketLink && s.ticketLink.href && !s.ticketLink.isGoogleProfile) {
+        ev.offers = { '@type': 'Offer', url: s.ticketLink.href, availability: 'https://schema.org/' + (s.status === 'sold-out' ? 'SoldOut' : 'InStock') };
+      }
       return ev;
     });
     var script = document.getElementById('schema-json') || el('script', { type: 'application/ld+json', id: 'schema-json' });

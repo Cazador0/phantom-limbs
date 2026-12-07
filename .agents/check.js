@@ -64,10 +64,97 @@ function validYoutube(v) {
   return /^[\w-]{6,20}$/.test(id);
 }
 
+function validEntitySite(val, who) {
+  if (val === undefined || val === null || val === false || val === '') return;
+  if (val === true) return;
+  if (typeof val !== 'string') { fail(who + ': must be a domain string, true, or "google:..."'); return; }
+  var v = val.trim();
+  if (!v) return;
+  if (/^google:/i.test(v)) {
+    if (!v.slice(7).trim()) fail(who + ': google: shorthand requires a query or domain');
+    return;
+  }
+  if (/^(?:javascript|data|vbscript|file):/i.test(v) || v.indexOf('//') === 0 || /^http:\/\//i.test(v)) {
+    fail(who + ': unsafe or non-https site ' + JSON.stringify(val));
+    return;
+  }
+  var u;
+  try { u = new URL(/^https:\/\//i.test(v) ? v : 'https://' + v); } catch (e) { u = null; }
+  if (!u || u.protocol !== 'https:' || u.hostname.indexOf('.') === -1) {
+    fail(who + ': invalid site/domain ' + JSON.stringify(val));
+  }
+}
+
+function validClockOrText(val, who) {
+  if (val === undefined || val === null || String(val).trim() === '') return;
+  if (typeof val !== 'string') { fail(who + ': must be a string'); return; }
+  var s = val.trim().replace(/\s*[–—-]{1,2}\s*/g, '–');
+  var tok = '(\\d{1,2})(?::(\\d{2}))?\\s*(am|pm)?';
+  var rangeRe = new RegExp('^' + tok + '–' + tok + '$', 'i');
+  var singleRe = new RegExp('^' + tok + '$', 'i');
+  var m = rangeRe.exec(s) || singleRe.exec(s);
+  if (!m) return;
+  function badTok(h, min, mer) {
+    if (+(min || 0) > 59) return true;
+    if (mer) return +h < 1 || +h > 12;
+    return +h > 23;
+  }
+  if (m.length > 4) {
+    var startMer = m[3] || m[6] || '';
+    if (badTok(m[1], m[2], startMer) || badTok(m[4], m[5], m[6] || '')) fail(who + ': invalid clock time ' + JSON.stringify(val));
+  } else if (badTok(m[1], m[2], m[3])) {
+    fail(who + ': invalid clock time ' + JSON.stringify(val));
+  }
+}
+
 (PL.shows || []).forEach(function (s, i) {
-  if (!s || !validDate(s.date)) fail('shows[' + i + ']: invalid YYYY-MM-DD date ' + JSON.stringify(s && s.date));
-  if (!s || !String(s.venue || '').trim()) fail('shows[' + i + ']: missing venue');
+  var who = 'shows[' + i + ']';
+  if (!s || !validDate(s.date)) fail(who + ': invalid YYYY-MM-DD date ' + JSON.stringify(s && s.date));
+  if (s && s.endDate !== undefined && String(s.endDate).trim() !== '') {
+    if (!validDate(s.endDate)) fail(who + ': invalid YYYY-MM-DD endDate ' + JSON.stringify(s.endDate));
+    else if (validDate(s.date) && String(s.endDate) < String(s.date)) fail(who + ': endDate precedes date (' + s.endDate + ' < ' + s.date + ')');
+  }
+  if (!s || !String(s.venue || '').trim()) fail(who + ': missing venue');
+  if (!s || !String(s.city || '').trim()) fail(who + ': missing city');
+  if (s && s.status !== undefined && ['confirmed', 'sold-out', 'cancelled'].indexOf(s.status) === -1) {
+    fail(who + ': invalid status ' + JSON.stringify(s.status));
+  }
+  validClockOrText(s && s.time, who + '.time');
+  validClockOrText(s && s.doors, who + '.doors');
+  validEntitySite(s && s.venueSite, who + '.venueSite');
+  if (s && s.supportSite && !String(s.support || '').trim()) fail(who + '.supportSite: set without support artist');
+  else validEntitySite(s && s.supportSite, who + '.supportSite');
+  if (s && s.url !== undefined && String(s.url).trim() !== '') {
+    var rawUrl = String(s.url).trim();
+    if (/^google:/i.test(rawUrl)) {
+      if (!rawUrl.slice(7).trim()) fail(who + '.url: google: shorthand requires a query or domain');
+    } else if (/^(?:javascript|data|vbscript|file):/i.test(rawUrl) || rawUrl.indexOf('//') === 0) {
+      fail(who + '.url: unsafe URL ' + JSON.stringify(s.url));
+    } else if (/^https?:/i.test(rawUrl)) {
+      var su;
+      try { su = new URL(rawUrl); } catch (e) { su = null; }
+      if (!su) fail(who + '.url: malformed URL ' + JSON.stringify(s.url));
+      else if (/^(?:www\.)?google\.[a-z.]+$/i.test(su.hostname) && su.pathname === '/search' &&
+               !['q', 'kgmid', 'ludocid', 'ibp'].some(function (k) { return (su.searchParams.get(k) || '').trim(); })) {
+        fail(who + '.url: Google Search URL missing q/kgmid query ' + JSON.stringify(s.url));
+      }
+    }
+  }
 });
+
+var socialCount = 0;
+if (PL.social !== undefined && (typeof PL.social !== 'object' || PL.social === null || Array.isArray(PL.social))) {
+  fail('social: must be an object');
+} else if (PL.social) {
+  Object.keys(PL.social).forEach(function (k) {
+    var raw = String(PL.social[k] || '').trim();
+    if (!raw) return;
+    var u;
+    try { u = new URL(raw); } catch (e) { u = null; }
+    if (!u || u.protocol !== 'https:') fail('social.' + k + ': must be an https:// URL, got ' + JSON.stringify(PL.social[k]));
+    else socialCount++;
+  });
+}
 
 var MAX_AUDIO_BYTES = 25 * 1024 * 1024;
 if (PL.playlist !== undefined && !Array.isArray(PL.playlist)) fail('playlist: must be an array');
@@ -317,4 +404,4 @@ if (errors.length) {
   console.error('Site check failed:\n- ' + errors.join('\n- '));
   process.exit(1);
 }
-console.log('OK: syntax, site-data (' + (PL.shows || []).length + ' shows, ' + (PL.photos || []).length + ' photos, ' + (PL.playlist || []).length + ' playlist tracks), and copy sync (' + count + ' band members, ' + totalMemberPoses + ' portrait poses) passed.');
+console.log('OK: syntax, site-data (' + (PL.shows || []).length + ' shows, ' + socialCount + ' social links, ' + (PL.photos || []).length + ' photos, ' + (PL.playlist || []).length + ' playlist tracks), and copy sync (' + count + ' band members, ' + totalMemberPoses + ' portrait poses) passed.');
