@@ -1144,7 +1144,7 @@
     function updateMediaSession() {
       if (!('mediaSession' in navigator) || typeof window.MediaMetadata !== 'function') return;
       var t = tracks[index];
-      var artSrc = t.cover || 'assets/img/og.jpg';
+      var artSrc = t.cover || 'assets/img/og.jpg?v=2';
       try {
         navigator.mediaSession.metadata = new window.MediaMetadata({
           title: t.title,
@@ -1560,7 +1560,7 @@
       '@type': 'MusicGroup',
       name: 'Phantom Limbs',
       url: site,
-      image: site + 'assets/img/og.jpg',
+      image: site + 'assets/img/og.jpg?v=2',
       email: (PL.contact && PL.contact.email) || undefined,
       foundingLocation: { '@type': 'Place', name: 'Dallas, TX' },
       genre: ['Rock & Roll', 'Soul', 'R&B', 'Jazz', 'Funk'],

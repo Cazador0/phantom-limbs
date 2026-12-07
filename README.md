@@ -19,7 +19,7 @@ Everything that changes lives in one file: **`data/site-data.js`**. Each block i
 
 Anything left empty is hidden, along with its nav link. With the file as committed, the page shows The Band, Shows and Contact.
 
-The bio, member names and roles are approved copy and live in `index.html`. Member portraits (`assets/img/members/`) are declared on each `.band-member__portrait` via `<picture>` and optional `data-photos` slugs, generated with `python3 .agents/build-portraits.py --src <dir>` and checked by `npm test`. Website logo, share card and icon derivatives (`assets/img/logo*`, `assets/img/og.jpg`, `favicon.ico`, `assets/img/icons/*`) are built from the approved `PrimaryDeepStudio` masters in `PHANTOM LIMBS — Brand Asset Library` with `python3 .agents/build-logos.py --src <dir>` and checked by `npm test`.
+The bio, member names and roles are approved copy and live in `index.html`. Member portraits (`assets/img/members/`) are declared on each `.band-member__portrait` via `<picture>` and optional `data-photos` slugs, generated with `python3 .agents/build-portraits.py --src <dir>` and checked by `npm test`. Website logo, share card and icon derivatives (`assets/img/logo*`, `assets/img/og.jpg`, `favicon.ico`, `assets/img/icons/*`) are built from the approved `PrimaryDeepStudio` masters in `PHANTOM LIMBS — Brand Asset Library` with `python3 .agents/build-logos.py --src <dir>` and checked by `npm test` (bump `?v=` on the logo/icon URLs in `index.html`, `site.webmanifest` and `assets/js/main.js` when replacing files in place so returning browsers fetch the new files right away).
 
 ## What still needs supplying
 
