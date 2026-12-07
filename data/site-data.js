@@ -9,38 +9,40 @@ window.PL = {
   /*
    * SHOWS
    * One entry per show, in any order. The page sorts them, moves past dates
-   * into "Past Performances" on its own, and fills the "Next show" line
-   * in the hero.
+   * into "Past Performances" on its own, keeps "TBD" dates in Upcoming, and
+   * fills the "Next show" line in the hero.
    *
-   *   date         "YYYY-MM-DD"                      required (Central time)
-   *   endDate      "YYYY-MM-DD"                      optional, for multi-day festivals/runs
-   *   venue        "Venue name"                      required
-   *   city         "Dallas, TX"                      required
-   *   time         "8:00 PM" or "7–10 PM"            optional (dashes normalize to –)
-   *   doors        "7:00 PM"                         optional, shown as "Doors 7:00 PM"
+   *   date         "YYYY-MM-DD" | "TBD"             required (Central time, or "TBD")
+   *   endDate      "YYYY-MM-DD"                     optional, for multi-day festivals/runs
+   *   venue        "Venue name"                     required
+   *   city         "Dallas, TX"                     required
+   *   time         "8:00 PM" | "@8pm" | "7–10 PM" | "TBD"
+   *                                                 optional ("@8pm" normalizes to "8:00 PM";
+   *                                                 blank shows "TBD" in Upcoming)
+   *   doors        "7:00 PM"                        optional, shown as "Doors 7:00 PM"
    *   venueSite    "guitarsandgrowlers.com" | true | "google:Custom Query"
-   *                                                  optional, links venue name (and "Venue Info"
-   *                                                  when url is empty) to its Google Search profile
-   *   support      "Artist name"                     optional, shown as "with Artist name"
-   *   supportSite  "artist.com" | true | "google:…"  optional, links support artist to its
-   *                                                  Google Search profile
-   *   url          "https://tickets.example/..."     optional ticket/event URL, OR shorthand:
-   *                  "google:guitarsandgrowlers.com"   -> Google Search profile for website
-   *                  "google:Name | domain.com"        -> Google Search profile for Name + domain
-   *   linkText     "Details"                         optional, right-side link label
-   *                                                  (default "Tickets", or "Venue Info" if
-   *                                                  only venueSite is set)
+   *                                                 optional, links venue name (and "Venue Info"
+   *                                                 when url is empty) to its Google Search profile
+   *   support      "Artist name"                    optional, shown as "with Artist name"
+   *   supportSite  "artist.com" | true | "google:…" optional, links support artist to its
+   *                                                 Google Search profile
+   *   url          "https://tickets.example/..."    optional ticket/event URL, OR shorthand:
+   *                  "google:guitarsandgrowlers.com"  -> Google Search profile for website
+   *                  "google:Name | domain.com"       -> Google Search profile for Name + domain
+   *   linkText     "Details"                        optional, right-side link label
+   *                                                 (default "Tickets", or "Venue Info" if
+   *                                                 only venueSite is set)
    *   status       "confirmed" | "sold-out" | "cancelled"   optional, default "confirmed"
    *
    * Tip: Pasting a raw https://www.google.com/search?q=... URL also works and is
    * automatically stripped of browser tracking parameters.
    */
   shows: [
-    { date: "2027-01-08", venue: "Growl Records", city: "Arlington, TX",
+    { date: "2027-01-08", time: "8:00 PM", venue: "Growl Records", city: "Arlington, TX",
       venueSite: true, status: "confirmed" },
-    { date: "2027-02-19", venue: "Bad Habits", city: "Denton, TX",
+    { date: "2027-02-19", time: "7:00 PM", venue: "Bad Habits", city: "Denton, TX",
       venueSite: "google:Bad Habits Music and Events Denton, TX", status: "confirmed" },
-    { date: "2027-02-20", endDate: "2027-02-21", venue: "Rockin' Winter Music Festival", city: "Dallas, TX",
+    { date: "TBD", time: "TBD", venue: "Rockin' Winter Music Festival", city: "Dallas, TX",
       venueSite: "rockinwinter.com", status: "confirmed" },
     { date: "2026-11-14", venue: "Guitars & Growlers", city: "Flower Mound, TX", time: "7–10 PM",
       venueSite: "guitarsandgrowlers.com",

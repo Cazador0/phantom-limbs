@@ -1,6 +1,6 @@
 # Specification — Remove Hero Book CTA, Dedicated Show Time Field + TBD Dates & Updated Band Bio (`006-hero-shows-time-and-bio`)
 
-- **Status:** `Draft — Ready for Human Review`
+- **Status:** `Implemented`
 - **Builds On:** `specs/003-bio-typography-polish/spec.md` (`PR #41`) and `specs/005-bandcamp-and-shows/spec.md` (`PR #44`, merged at `e896328`)
 - **Selected Direction:**
   - **Goal 1 — Hero CTA Removal:** Remove `<a class="hero-cta" href="#contact">Book the Band →</a>` from `.hero__actions` in `index.html` and prune unused `.hero-cta` rules from `assets/css/styles.css`, keeping `Book` (`#nav-book`) in `.site-header` and the centered `[data-next-show]` floating pill in `.hero__actions`.
@@ -45,7 +45,7 @@ Implementation of this specification is complete when all of the following hold:
 
 ### 2.1 Hero Actions (`index.html` lines `114–120`, `assets/css/styles.css` lines `134–161`)
 - `.hero__actions` currently renders two glassmorphic pills: `.hero-cta` (`Book the Band →`) alongside `[data-next-show]` (`Next show · ...`). Removing `.hero-cta` eliminates redundant duplicate booking chrome above the fold while `.site-header`'s persistent `#nav-book` (`Book`, `index.html` line `82`) remains pinned across the hero and scrolled page.
-- Adding `:not(:has(:not([hidden])))` collapse ensures `.hero__actions` occupies zero height if `PL.shows` ever has zero live upcoming dates.
+- Adding `:not(:has(> :not([hidden])))` collapse ensures `.hero__actions` occupies zero height if `PL.shows` ever has zero live upcoming dates.
 
 ### 2.2 Shows Date/Time & `TBD` Lifecycle (`assets/js/main.js` lines `412–506, 647–829`, `assets/css/styles.css` lines `577–616`, `.agents/check.js` lines `88–143`)
 1. **`date: "TBD"` currently dropped silently:** `parseDate()` (`main.js` line `412`) rejects anything other than `YYYY-MM-DD`, and `normalizeShow()` (`main.js` line `648`) drops any row where `!when`. Similarly, `.agents/check.js` line `112` fails `validDate(s.date)` for `"TBD"`. Without explicit `isTbdDate` handling, setting Rockin' Winter Music Festival's date to `"TBD"` would hide the festival completely instead of listing it under `Upcoming`.
@@ -107,7 +107,7 @@ Implementation of this specification is complete when all of the following hold:
         <p class="prose__coda">Onstage, textured guitars, soulful vocals and rhythmically inventive arrangements give way to everything from infectious rock energy to deep funk grooves and slow-burning ballads. With original music at the heart of its repertoire and a thoughtfully curated selection of covers, Phantom Limbs delivers a sound that feels familiar enough to draw you in, yet fresh enough to keep you coming back.</p>
       </div>
    ```
-   *(Note: Three minor editorial cleanups over the raw prompt draft — `, soul,` spacing, `R&B` capitalization, and `a thoughtfully curated selection of covers` — are flagged explicitly in Section 5 for maintainer confirmation before editing `index.html`.)*
+   *(Note: Maintainer confirmed `, soul,`, `R&B` capitalization, `and a thoughtfully curated selection of covers`, and keeping existing member card role labels unchanged.)*
 
 ### 3.2 `data/site-data.js` Schema Contract (`window.PL.shows`)
 
@@ -206,7 +206,7 @@ Update the `SHOWS` doc comment and entries in `data/site-data.js`:
 
 1. **Hero (`lines 134–161`):**
    - Remove `.hero-cta`, `.hero-cta:hover`, `.hero-cta:active`.
-   - Add `.hero__actions:not(:has(:not([hidden]))) { display: none; }` so the hero keeps clean bottom spacing if no shows exist.
+   - Add `.hero__actions:not(:has(> :not([hidden]))) { display: none; }` so the hero keeps clean bottom spacing if no shows exist.
 2. **Bio Editorial Grid (`lines 365–397`):**
    - Update desktop `#band .prose`:
      ```css
@@ -240,13 +240,14 @@ Update the `SHOWS` doc comment and entries in `data/site-data.js`:
      ```css
      .shows__head, .show {
        display: grid;
-       grid-template-columns: 9.75rem 5.75rem minmax(0, 1fr) auto;
+       grid-template-columns: 10.5rem 6.25rem minmax(0, 1fr) auto;
        align-items: baseline;
        gap: var(--s-2) var(--s-5);
        padding-inline: var(--s-3);
      }
      .shows__head {
-       padding-block: 0 var(--s-2);
+       margin-bottom: calc(var(--s-2) * -1);
+       padding-top: var(--s-1);
        font: 600 .6875rem/1 var(--font-body);
        letter-spacing: .14em; text-transform: uppercase;
        color: var(--text-muted);
@@ -255,7 +256,7 @@ Update the `SHOWS` doc comment and entries in `data/site-data.js`:
      .show__date-col, .show__time-col { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
      .show__date { font: 500 1.1875rem/1.2 var(--font-display); }
      .show__date--tbd { color: var(--text-muted); }
-     .show__time { font: 500 .9375rem/1.3 var(--font-body); color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+     .show__time { font: 500 .9375rem/1.3 var(--font-body); color: var(--text); font-variant-numeric: tabular-nums; }
      .show__time--tbd { color: var(--text-muted); font-weight: 400; }
      .show__sub { font: 500 .75rem/1.3 var(--font-body); color: var(--text-muted); }
      .show__action { display: flex; align-items: center; gap: var(--s-3); justify-self: end; }
@@ -263,6 +264,12 @@ Update the `SHOWS` doc comment and entries in `data/site-data.js`:
        .show__mobile-k {
          position: absolute; width: 1px; height: 1px; overflow: hidden;
          clip-path: inset(50%); white-space: nowrap;
+       }
+     }
+     @media (min-width: 641px) and (max-width: 760px) {
+       .shows__head, .show {
+         grid-template-columns: 10.25rem 5.5rem minmax(0, 1fr) auto;
+         gap: var(--s-2) var(--s-4);
        }
      }
      ```
@@ -311,19 +318,16 @@ Update the `SHOWS` doc comment and entries in `data/site-data.js`:
 
 ---
 
-## 5. Open Maintainer Decisions Before Implementation
+## 5. Resolved Maintainer Decisions
 
-Confirm these three details before editing production files:
-
-1. **Three Minor Copy Polishes in the Supplied Bio (`CLAUDE.md` approved-copy rule):**
-   - Paragraph 1 (`rock & roll,soul, r&b and jazz`): insert missing space after the comma and capitalize `R&B` → `rock & roll, soul, R&B and jazz` *(Recommended)*, or keep lowercase `r&b`?
-   - Paragraph 3 (`and thoughtfully curated selection of covers`): add `a` → `and a thoughtfully curated selection of covers` *(Recommended)*, or keep `and thoughtfully curated selection of covers` verbatim?
-   - Member cards below bio: keep existing card role labels (`Joren Cain`: `Keyboards / guitar`, `Danny Enriquez`: `Guitar / vocals`) *(Recommended)*, or change them to match `(keys and guitar)` / `(guitar)`?
-2. **Time Field Prefix (`8:00 PM` vs `@ 8:00 PM`):**
-   - Normalize `"@8pm"` / `"@7pm"` to clean `8:00 PM` / `7:00 PM` / `TBD` under the dedicated `TIME` column header *(Recommended)*, or display an `@` prefix (`@ 8:00 PM` / `@ 7:00 PM`)?
+1. **Bio Copy & Member Card Role Labels:**
+   - Paragraph 1: Fixed comma spacing and `R&B` capitalization → `rock &amp; roll, soul, R&amp;B and jazz`.
+   - Paragraph 3: Added `a` → `and a thoughtfully curated selection of covers`.
+   - Member cards below bio: Kept existing `.band-member__role` labels unchanged (`Lead vocals`, `Keyboards / guitar`, `Guitar / vocals`, `Bass`, `Drums`).
+2. **Shows Time Column Format:**
+   - Normalized times render cleanly as `8:00 PM` / `7:00 PM` / `TBD` under the dedicated `TIME` column header (no `@ ` prefix).
 3. **Desktop Bio Layout (`>680px`):**
-   - **Option 3A (Recommended):** Keep Spec `003`'s signature left-rail `.lede` + 2-column layout rebalanced to equal `1fr : 1fr` columns so Paragraph 2 (`52` words) and the tinted Sound Callout Paragraph 3 (`54` words) align evenly in height.
-   - **Option 3B:** Switch `#band .prose` to a single full-width stacked editorial column (`max-width: 640px`) on desktop as well as mobile.
+   - **Option 3A:** Balanced `1fr : 1fr` 2-column grid with left-rail `.lede` spanning `1 / -1` and tinted `.prose__coda` aligned in height beside Paragraph 2.
 
 ---
 
@@ -332,9 +336,10 @@ Confirm these three details before editing production files:
 | File Path | Action | Responsibility |
 |---|---|---|
 | `specs/006-hero-shows-time-and-bio/spec.md` | `create` | Agreed specification, layout math, `TBD` show contracts, and bio copy checklist |
-| `index.html` | `modify` *(in implementation PR)* | Remove `.hero-cta`, add hidden `[data-shows-head]`, update bio copy, `description` / `og:description`, and `MusicGroup.genre` |
-| `data/site-data.js` | `modify` *(in implementation PR)* | Update 3 upcoming shows (`8:00 PM`, `7:00 PM`, `TBD` / `TBD`) and document `"TBD"` + `@8pm` support |
-| `assets/js/main.js` | `modify` *(in implementation PR)* | Add `TBD` date/time handling, `@8pm` normalization, 4-column `.show` DOM + `[data-shows-head]`, `TBD`-safe Hero/Schema filters, and synced `genre` |
-| `assets/css/styles.css` | `modify` *(in implementation PR)* | Remove `.hero-cta`, rebalance `#band .prose` to `1fr : 1fr`, and style `.shows__head` + 4-column `.show` grid & `<=640px` mobile layout |
-| `.agents/check.js` | `modify` *(in implementation PR)* | Validate `date: "TBD"` + shorthand times, opening-sentence meta sync, and `genre` sync between `index.html` and `main.js` |
-| `README.md` | `modify` *(in implementation PR)* | Document `"TBD"` show dates/times and shorthand time formatting |
+| `index.html` | `modify` | Remove `.hero-cta`, add hidden `[data-shows-head]`, update bio copy, `description` / `og:description`, and `MusicGroup.genre` |
+| `data/site-data.js` | `modify` | Update 3 upcoming shows (`8:00 PM`, `7:00 PM`, `TBD` / `TBD`) and document `"TBD"` + `@8pm` support |
+| `assets/js/main.js` | `modify` | Add `TBD` date/time handling, `@8pm` normalization, 4-column `.show` DOM + `[data-shows-head]`, `TBD`-safe Hero/Schema filters, and synced `genre` |
+| `assets/css/styles.css` | `modify` | Remove `.hero-cta`, rebalance `#band .prose` to `1fr : 1fr`, and style `.shows__head` + 4-column `.show` grid & `<=640px` mobile layout |
+| `.agents/check.js` | `modify` | Validate `date: "TBD"` + shorthand times, opening-sentence meta sync, and `genre` sync between `index.html` and `main.js` |
+| `README.md` | `modify` | Document `"TBD"` show dates/times and shorthand time formatting |
+| `CLAUDE.md` | `modify` | Document `"TBD"` show dates alongside `YYYY-MM-DD` |
