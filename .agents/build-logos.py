@@ -101,7 +101,7 @@ def report(out_path: Path, note: str) -> None:
     print(f"Built {out_path.relative_to(ROOT)} ({out_path.stat().st_size:,} B) — {note}")
 
 
-def build(src_dir: Path, lossless_webp: bool = False, transparent_favicons: bool = False) -> None:
+def build(src_dir: Path, lossless_webp: bool = False, ink_warm_white_favicons: bool = False) -> None:
     if not src_dir.is_dir():
         sys.exit(f"Brand Asset Library directory not found: {src_dir}")
 
@@ -180,24 +180,7 @@ def build(src_dir: Path, lossless_webp: bool = False, transparent_favicons: bool
     # 10-11. Browser tab favicons (favicon.ico & favicon-32.png)
     favicon_ico_out = ROOT / "favicon.ico"
     favicon_32_out = ICONS_OUT / "favicon-32.png"
-    if transparent_favicons:
-        fav_32 = clamp_lanczos_ringing(master_2218.resize((32, 22), resample=Image.Resampling.LANCZOS))
-        c32 = Image.new("RGBA", (32, 32), (0, 0, 0, 0))
-        c32.paste(fav_32, (0, 5))
-        c32.save(favicon_32_out, format="PNG", optimize=True)
-        report(favicon_32_out, "32x32 RGBA transparent Deep Studio PNG")
-
-        frames = []
-        for s in (16, 32, 48):
-            h = round(s * 1520 / 2218)
-            y_off = (s - h) // 2
-            fg = clamp_lanczos_ringing(master_2218.resize((s, h), resample=Image.Resampling.LANCZOS))
-            fr = Image.new("RGBA", (s, s), (0, 0, 0, 0))
-            fr.paste(fg, (0, y_off))
-            frames.append(fr)
-        frames[0].save(favicon_ico_out, format="ICO", append_images=frames[1:])
-        report(favicon_ico_out, "16/32/48 transparent Deep Studio ICO")
-    else:
+    if ink_warm_white_favicons:
         ico_src = src_dir / FAVICON_MULTI_ICO
         sizes = verify_ico_sizes(ico_src, [(16, 16), (32, 32), (48, 48)])
         shutil.copyfile(ico_src, favicon_ico_out)
@@ -209,15 +192,42 @@ def build(src_dir: Path, lossless_webp: bool = False, transparent_favicons: bool
                 sys.exit(f"{fav32_src.name} is {f32_im.size}; expected 32x32")
         shutil.copyfile(fav32_src, favicon_32_out)
         report(favicon_32_out, "32x32 InkWarmWhite PNG verbatim copy")
+    else:
+        fav_32 = clamp_lanczos_ringing(master_2218.resize((32, 22), resample=Image.Resampling.LANCZOS))
+        c32 = Image.new("RGBA", (32, 32), (0, 0, 0, 0))
+        c32.paste(fav_32, (0, 5))
+        fav32_fringe = count_bright_fringe(c32)
+        if fav32_fringe > 10:
+            sys.exit(f"Bright white fringe on favicon-32.png exceeded threshold: {fav32_fringe} > 10")
+        c32.save(favicon_32_out, format="PNG", optimize=True)
+        report(favicon_32_out, f"32x32 RGBA full-color Deep Studio PNG (fringe={fav32_fringe})")
+
+        # Save largest frame first with explicit sizes= so Pillow encodes all 3 ICO entries.
+        frames_desc = []
+        for s in (48, 32, 16):
+            h = round(s * 1520 / 2218)
+            y_off = (s - h) // 2
+            fg = clamp_lanczos_ringing(master_2218.resize((s, h), resample=Image.Resampling.LANCZOS))
+            fr = Image.new("RGBA", (s, s), (0, 0, 0, 0))
+            fr.paste(fg, (0, y_off))
+            frames_desc.append(fr)
+        frames_desc[0].save(
+            favicon_ico_out,
+            format="ICO",
+            append_images=frames_desc[1:],
+            sizes=[(16, 16), (32, 32), (48, 48)],
+        )
+        ico_sizes = verify_ico_sizes(favicon_ico_out, [(16, 16), (32, 32), (48, 48)])
+        report(favicon_ico_out, f"multi-ICO {ico_sizes} full-color Deep Studio")
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--src", type=Path, default=DEFAULT_SRC, help="Path to PHANTOM LIMBS — Brand Asset Library")
     parser.add_argument("--lossless-webp", action="store_true", help="Copy lossless VP8L WebPs from Brand Asset Library instead of VP8X q=90")
-    parser.add_argument("--transparent-favicons", action="store_true", help="Generate transparent PrimaryDeepStudio favicons instead of InkWarmWhite")
+    parser.add_argument("--ink-warm-white-favicons", action="store_true", help="Use monochrome InkWarmWhite favicons instead of full-color PrimaryDeepStudio transparent favicons")
     args = parser.parse_args()
-    build(args.src.expanduser().resolve(), lossless_webp=args.lossless_webp, transparent_favicons=args.transparent_favicons)
+    build(args.src.expanduser().resolve(), lossless_webp=args.lossless_webp, ink_warm_white_favicons=args.ink_warm_white_favicons)
 
 
 if __name__ == "__main__":
