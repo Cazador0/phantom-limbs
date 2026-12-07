@@ -19,7 +19,7 @@ Everything that changes lives in one file: **`data/site-data.js`**. Each block i
 
 Anything left empty is hidden, along with its nav link. With the file as committed, the page shows The Band, Shows and Contact.
 
-The bio, member names and roles are approved copy and live in `index.html`. Member portraits (`assets/img/members/`) are declared on each `.band-member__portrait` via `<picture>` and optional `data-photos` slugs, generated with `python3 .agents/build-portraits.py --src <dir>` and checked by `npm test`.
+The bio, member names and roles are approved copy and live in `index.html`. Member portraits (`assets/img/members/`) are declared on each `.band-member__portrait` via `<picture>` and optional `data-photos` slugs, generated with `python3 .agents/build-portraits.py --src <dir>` and checked by `npm test`. Website logo, share card and icon derivatives (`assets/img/logo*`, `assets/img/og.jpg`, `favicon.ico`, `assets/img/icons/*`) are built from the approved `PrimaryDeepStudio` and `InkWarmWhite` masters in `PHANTOM LIMBS — Brand Asset Library` with `python3 .agents/build-logos.py --src <dir>` and checked by `npm test`.
 
 ## What still needs supplying
 
@@ -27,7 +27,7 @@ The bio, member names and roles are approved copy and live in `index.html`. Memb
 - **Songs for the floating music player** (compressed `.m4a` or `.mp3` files in `assets/audio/`, listed in `playlist` in `data/site-data.js`).
 - **Gallery photos**, with photographer credits and usage rights (one mural group photo is in `data/site-data.js`; the Photography section appears once a second photo is added).
 - **Contact form.** It opens the visitor's own email app with the message filled in, addressed to phantomlimbs62@gmail.com. No email service or server code is involved. Visitors with no email app set up can copy the message and paste it into webmail. The form also carries a hidden trap field named `website`.
-- **An SVG master of the logo.**
+- **A native vector source (`.ai`/`.svg`) for the full-color 3D logo.** (Single-color and two-tone Bezier vectors live in `PHANTOM LIMBS — Brand Asset Library`; the full-color 3D `PrimaryDeepStudio` mark is built from its high-resolution raster and layered `.ora` masters.)
 - **Photographer credit and rights** for the mural shoot photos in The Band.
 
 ## Running it locally
@@ -59,7 +59,7 @@ assets/css/styles.css design tokens at the top, then one block per section
 assets/js/main.js     behaviour: scroll wash, nav, floating music player, shows list, gallery viewer, form
 data/site-data.js     the content you edit
 assets/audio/         playlist audio files (.m4a / .mp3, optional)
-assets/img/           logo, group photo, share image, icons (browser tab: the logo itself; phone home screen: the logo on aubergine)
+assets/img/           logo, group photo, share image, icons (browser tab: warm-ivory logo on ink; phone home screen: Deep Studio logo on radial ink)
 ```
 
 Design notes:
