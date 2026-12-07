@@ -18,13 +18,13 @@ Implementation of this specification is complete when all of the following hold:
    - **App Icons & Browser Tab Favicons (`favicon.ico` + `assets/img/icons/`):**
      - Home-screen / PWA badges (`apple-touch-icon.png` `180×180`, `icon-192.png` `192×192`, `icon-512.png` `512×512`) are derived from `PL_Logo_SocialProfile_PrimaryDeepStudioOnRadialInk_1080x1080_v01.png` (keeping `PrimaryDeepStudio` consistent instead of mixing `06 — Monograms & Brand Icons`'s `PrimaryPolished` starburst icons).
      - `assets/img/icons/icon.png` (`192×192` transparent square) is built cleanly from `PL_Logo_PrimaryDeepStudio_FullColor_2218px_v01.png` with `0` white halos.
-     - Browser tab favicons (`favicon.ico` `16/32/48px` multi-frame ICO and `assets/img/icons/favicon-32.png` `32×32` PNG) use the high-contrast `InkWarmWhite` favicons (`PL-0092` / `PL-0090`) per `02 — Brand Guidelines/Logo_Usage_Guidelines.md` and Section 6 Decision 2.
+     - Browser tab favicons (`favicon.ico` `16/32/48px` multi-frame ICO and `assets/img/icons/favicon-32.png` `32×32` RGBA PNG) use the full-color `PrimaryDeepStudio` logo centered on a transparent background (retaining the original full-color browser-tab scheme), derived cleanly from `PL_Logo_PrimaryDeepStudio_FullColor_2218px_v01.png`.
 2. **Zero CLS, Zero Markup Breakage & Strict CSP Compliance:**
    - All exact existing filenames, `2218:1520` (`1.4592:1`) proportions, and pixel dimensions (`1109×760`, `640×439`, `240×164`, `1200×630`, `180×180`, `192×192`, `512×512`, `32×32`, `16/32/48` `.ico`) are preserved, requiring zero breaking path changes in `index.html`, `site.webmanifest`, `assets/css/styles.css`, `assets/js/main.js`, or `vercel.json`.
    - Zero `style=""` attributes, zero `setAttribute('style', ...)` calls, and zero `vercel.json` CSP changes.
 3. **Reproducible Build Script & Automated Hygiene Checks (`npm test`):**
    - `.agents/build-logos.py` cleanly builds all 11 website logo/icon/OG files from a local or staged `PHANTOM LIMBS — Brand Asset Library` directory (`--src`, defaulting to `$PHANTOM_LIMBS_LIBRARY_DIR` / `/home/antigravity/PHANTOM LIMBS — Brand Asset Library`) with EXIF/metadata stripped.
-   - `.agents/check.js` (`npm test`) exits `0` — validating `.hero__logo`, `<link rel="preload" as="image">`, `.nav__logo`, `og.jpg`, `site.webmanifest` icons (`192×192`, `512×512`), `favicon-32.png` (`32×32`), `apple-touch-icon.png` (`180×180`), `icon.png` (`192×192`), multi-resolution `favicon.ico`, AND an automated bright-white-fringe check (`<= 10` fringe pixels) on `assets/img/logo.png` and `assets/img/icons/icon.png` so retired haloed `v00` assets can never silently regress.
+   - `.agents/check.js` (`npm test`) exits `0` — validating `.hero__logo`, `<link rel="preload" as="image">`, `.nav__logo`, `og.jpg`, `site.webmanifest` icons (`192×192`, `512×512`), `favicon-32.png` (`32×32`), `apple-touch-icon.png` (`180×180`), `icon.png` (`192×192`), multi-resolution `favicon.ico`, AND an automated bright-white-fringe check (`<= 10` fringe pixels) on `assets/img/logo.png`, `assets/img/icons/icon.png`, and `assets/img/icons/favicon-32.png` so retired haloed `v00` assets can never silently regress.
 4. **Visual & Browser Verification (`vercel.json` CSP):**
    - Headless Chromium verification under `vercel.json`'s exact `Content-Security-Policy` header confirms clean rendering across desktop Hero (`#1B1521` dark backdrop), desktop scrolled Header (`#F5F0EA` frosted ivory), mobile (`390×844` & `320×800`), `?preview=player` fallback sleeve art (`og.jpg`), `0` broken images (`naturalWidth > 0`), and `0` console/CSP errors.
 5. **Documentation Sync:**
@@ -71,8 +71,8 @@ From `PHANTOM LIMBS — Brand Asset Library`:
 | `assets/img/icons/icon-192.png` | `192×192` RGB PNG | `01 — Logos & Brand Marks/07 — Social Media Profile Logos/PL_Logo_SocialProfile_PrimaryDeepStudioOnRadialInk_1080x1080_v01.png` | `1bJYf5GYcG8V3Ka04dRz-Pc3-055kTD3B` | Lanczos downscale `1080×1080` → `192×192` RGB PNG (`site.webmanifest`) |
 | `assets/img/icons/icon-512.png` | `512×512` RGB PNG | `01 — Logos & Brand Marks/07 — Social Media Profile Logos/PL_Logo_SocialProfile_PrimaryDeepStudioOnRadialInk_1080x1080_v01.png` | `1bJYf5GYcG8V3Ka04dRz-Pc3-055kTD3B` | Lanczos downscale `1080×1080` → `512×512` RGB PNG (`site.webmanifest`) |
 | `assets/img/icons/icon.png` | `192×192` RGBA PNG | `01 — Logos & Brand Marks/02 — Primary Full-Color Logos/PL_Logo_PrimaryDeepStudio_FullColor_2218px_v01.png` | `1A1t0kG8mdy-oIOESpZ_AUUPEBThqvD8G` | Lanczos `192×132` centered vertically (`y=30`) on `192×192` transparent canvas |
-| `favicon.ico` | `16, 32, 48` Multi ICO | `01 — Logos & Brand Marks/06 — Monograms & Brand Icons/PL_Icon_Favicon_InkWarmWhite_Multi_v01.ico` | `PL-0092` / `1umYkCstrrk1y7cVw5i80SOe5K-P7e9iP` | Verbatim copy (`5,934 B`; or built from `2218px` per Decision 2) |
-| `assets/img/icons/favicon-32.png` | `32×32` RGBA PNG | `01 — Logos & Brand Marks/06 — Monograms & Brand Icons/PL_Icon_Favicon_InkWarmWhite_32x32_v01.png` | `PL-0090` / `1bz9usKtC2NMR7TihP-ZR6jjtpudk_Sxo` | Verbatim copy (`1,759 B`; or built from `2218px` per Decision 2) |
+| `favicon.ico` | `16, 32, 48` Multi ICO | `01 — Logos & Brand Marks/02 — Primary Full-Color Logos/PL_Logo_PrimaryDeepStudio_FullColor_2218px_v01.png` | `1A1t0kG8mdy-oIOESpZ_AUUPEBThqvD8G` | Lanczos transparent multi-ICO (`16×11` @ `y=2`, `32×22` @ `y=5`, `48×33` @ `y=7`) |
+| `assets/img/icons/favicon-32.png` | `32×32` RGBA PNG | `01 — Logos & Brand Marks/02 — Primary Full-Color Logos/PL_Logo_PrimaryDeepStudio_FullColor_2218px_v01.png` | `1A1t0kG8mdy-oIOESpZ_AUUPEBThqvD8G` | Lanczos `32×22` centered (`y=5`) on `32×32` transparent canvas |
 
 ---
 
@@ -96,13 +96,13 @@ Create `.agents/build-logos.py` alongside `.agents/build-portraits.py`:
 - CLI flags:
   - `--src <library-root>` (optional, defaults to `os.environ.get("PHANTOM_LIMBS_LIBRARY_DIR", "/home/antigravity/PHANTOM LIMBS — Brand Asset Library")`)
   - `--lossless-webp` (optional flag if `VP8L` byte-for-byte Drive copy is preferred over `VP8X` `q=90, alpha_quality=100`)
-  - `--transparent-favicons` (optional flag if transparent `PrimaryDeepStudio` favicons are chosen over `InkWarmWhite`)
-- Validates source dimensions (`>= 2218×1520`, `1109×760`, `1200×630`, `1080×1080`), strips metadata/ICC/EXIF profiles from newly saved PNG/WebP derivatives, verifies `bright_white_fringe == 0` on transparent PNGs before writing, and prints exact output sizes.
+  - `--ink-warm-white-favicons` (optional flag if monochrome `InkWarmWhite` favicons are desired over full-color `PrimaryDeepStudio` transparent favicons)
+- Validates source dimensions (`>= 2218×1520`, `1109×760`, `1200×630`, `1080×1080`), strips metadata/ICC/EXIF profiles from newly saved PNG/WebP derivatives, verifies `bright_white_fringe == 0` on transparent logo PNG/WebPs (`<= 10` on scaled `icon.png` and `favicon-32.png`) before writing, and prints exact output sizes.
 
 ### 4.3 Static Hygiene Guard (`.agents/check.js`)
 Extend `.agents/check.js` (`npm test`) without modifying or weakening any existing checks:
-1. Validate `<link rel="preload" as="image">`, `.nav__logo`, `.hero__logo` `<picture>`, `assets/img/og.jpg` (`1200×630`), `assets/img/icons/favicon-32.png` (`32×32`), `assets/img/icons/icon.png` (`192×192`), `assets/img/icons/apple-touch-icon.png` (`180×180`), `favicon.ico` (`>= 1` non-empty ICO), and `site.webmanifest` icons (`192×192`, `512×512`) all exist on disk with matching binary dimensions.
-2. Parse PNG RGBA `IDAT` scanlines cleanly in pure Node (`zlib.inflateSync`, zero external npm deps) on `assets/img/logo.png` and `assets/img/icons/icon.png`, failing if bright white cutout fringe (`alpha < 180 && R > 180 && G > 180 && B > 180`) exceeds `10` pixels (preventing accidental restoration of legacy haloed `v00` assets).
+1. Validate `<link rel="preload" as="image">`, `.nav__logo`, `.hero__logo` `<picture>`, `assets/img/og.jpg` (`1200×630`), `assets/img/icons/favicon-32.png` (`32×32`), `assets/img/icons/icon.png` (`192×192`), `assets/img/icons/apple-touch-icon.png` (`180×180`), `favicon.ico` (`16×16`, `32×32`, `48×48` entries), and `site.webmanifest` icons (`192×192`, `512×512`) all exist on disk with matching binary dimensions.
+2. Parse PNG RGBA `IDAT` scanlines cleanly in pure Node (`zlib.inflateSync`, zero external npm deps) on `assets/img/logo.png`, `assets/img/icons/icon.png`, and `assets/img/icons/favicon-32.png`, failing if bright white cutout fringe (`alpha < 180 && R > 180 && G > 180 && B > 180`) exceeds `10` pixels (preventing accidental restoration of legacy haloed `v00` assets).
 
 ### 4.4 `README.md` Documentation Update
 Update line `22` / `What still needs supplying` in `README.md`:
@@ -115,7 +115,7 @@ Update line `22` / `What still needs supplying` in `README.md`:
 1. **Dark Hero Backdrop (`1280×900` & `390×844`):** When loading `/`, `.hero__logo` loads `logo-1109.webp` (`logo-640.webp` on narrow phones) displaying the `PrimaryDeepStudio` emblem seamlessly over `--ink` (`#1B1521`) radial aubergine glow with zero white halo fringe (`0` fringe pixels).
 2. **Scrolled Sticky Header (`#F5F0EA` Frosted Ivory):** When scrolling past `.hero`, `.site-header.is-past .nav__logo` reveals `logo-240.webp` at `50px` tall on desktop (`42px` at `961–1180px`, `44px` at `<=960px`, `38px` at `<=359px`) cleanly without blurred halos or clipping.
 3. **Social Share / Open Graph / Schema / Music Player Cover (`og.jpg`):** `og.jpg` (`1200×630`) shows `PrimaryDeepStudio` centered over Radial Brand Ink (`#1B1521`) with zero white outlines in link previews and `?preview=player` album art fallback.
-4. **High-Contrast Browser Tabs & PWA Icons:** `favicon.ico` (`16/32/48px`), `favicon-32.png`, `icon.png`, `apple-touch-icon.png`, `icon-192.png`, and `icon-512.png` resolve cleanly (`HTTP 200`), matching `index.html` and `site.webmanifest` declared dimensions.
+4. **Full-Color Browser Tabs & PWA Icons:** `favicon.ico` (`16/32/48px`), `favicon-32.png`, `icon.png`, `apple-touch-icon.png`, `icon-192.png`, and `icon-512.png` resolve cleanly (`HTTP 200`), matching `index.html` and `site.webmanifest` declared dimensions.
 
 ---
 
@@ -124,7 +124,7 @@ Update line `22` / `What still needs supplying` in `README.md`:
 1. **Hero & Sticky Nav WebP Compression (`VP8X` `q=90`, Lossless Alpha):**
    - **Confirmed:** Encode `logo-1109.webp`, `logo-640.webp`, and `logo-240.webp` from the approved `PrimaryDeepStudio` PNG masters as `VP8X` (`quality=90, alpha_quality=100, method=6` → `~126 KB` / `~68 KB` / `~19 KB`, total `~213 KB` vs `950 KB` lossless `VP8L`), keeping `100%` lossless zero-halo alpha edges while saving `~520 KB` on first-paint LCP.
 2. **16–48px Browser Tab Favicons (`favicon.ico` & `favicon-32.png`):**
-   - **Confirmed:** Use the Brand Library's high-contrast `InkWarmWhite` favicons (`PL_Icon_Favicon_InkWarmWhite_Multi_v01.ico` `PL-0092` and `PL_Icon_Favicon_InkWarmWhite_32x32_v01.png` `PL-0090`) for `16–48px` browser tabs per `Logo_Usage_Guidelines.md`, while `apple-touch-icon.png` (`180×180`), `icon-192.png` (`192×192`), `icon-512.png` (`512×512`), and `icon.png` (`192×192`) use `PrimaryDeepStudio`. Update `README.md` line 62 alongside implementation so the icon description matches (`browser tab: warm-ivory logo on ink; phone home screen: Deep Studio logo on radial ink`).
+   - **Confirmed (Updated):** Revert from monochrome `InkWarmWhite` back to the **full-color transparent `PrimaryDeepStudio` browser-tab icons** (`favicon.ico` `16×16`/`32×32`/`48×48` multi-ICO and `favicon-32.png` `32×32` RGBA PNG derived cleanly from `PL_Logo_PrimaryDeepStudio_FullColor_2218px_v01.png` with transparent backgrounds, matching the original full-color scheme and `icon.png`), while `apple-touch-icon.png` (`180×180`), `icon-192.png` (`192×192`), and `icon-512.png` (`512×512`) continue using `PrimaryDeepStudio` on Radial Brand Ink (`#1B1521`). `README.md` line 62 reflects `(browser tab: the Deep Studio logo itself; phone home screen: Deep Studio logo on radial ink)`.
 
 ---
 
@@ -136,6 +136,6 @@ Update line `22` / `What still needs supplying` in `README.md`:
 | `.agents/build-logos.py` | `create` | Reproducible generator copying/deriving all 11 Deep Studio web/icon/OG assets from Brand Asset Library |
 | `assets/img/logo.png`, `logo-{1109,640,240}.webp` | `modify` | Replace retired `v00` hero & sticky nav logos with `PrimaryDeepStudio` (`0` halos) |
 | `assets/img/og.jpg` | `modify` | Replace retired `v00` OG card with `PL_Graphic_WebsiteOG_PrimaryDeepStudio_1200x630_v01.jpg` |
-| `favicon.ico`, `assets/img/icons/{favicon-32,apple-touch-icon,icon,icon-192,icon-512}.png` | `modify` | Replace retired `v00` favicons & PWA icons with Deep Studio + InkWarmWhite set |
+| `favicon.ico`, `assets/img/icons/{favicon-32,apple-touch-icon,icon,icon-192,icon-512}.png` | `modify` | Replace retired `v00` favicons & PWA icons with full-color `PrimaryDeepStudio` set |
 | `.agents/check.js` | `modify` | Validate preload/nav/hero/OG/icon/manifest dimensions and zero white-fringe halo regression |
 | `README.md` | `modify` | Document `PrimaryDeepStudio` logo build workflow (`.agents/build-logos.py`) |

@@ -596,7 +596,7 @@ try {
   fail('Could not read or parse site.webmanifest: ' + e.message);
 }
 
-['assets/img/logo.png', 'assets/img/icons/icon.png'].forEach(function (rel) {
+['assets/img/logo.png', 'assets/img/icons/icon.png', 'assets/img/icons/favicon-32.png'].forEach(function (rel) {
   var fringe = countPngWhiteFringe(rel);
   if (fringe === null) fail(rel + ': could not inspect 8-bit RGBA scanlines for white halo fringe');
   else if (fringe > 10) fail(rel + ': white cutout halo regression detected (' + fringe + ' bright fringe pixels > 10)');
