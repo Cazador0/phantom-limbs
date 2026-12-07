@@ -10,7 +10,7 @@ Everything that changes lives in one file: **`data/site-data.js`**. Each block i
 
 | To change | Edit in `data/site-data.js` |
 |---|---|
-| Show dates | `shows` — one entry per show (`date, endDate, venue, city, time, doors, venueSite, support, supportSite, url, linkText, status`). `venueSite`, `supportSite`, and `google:` links build Google Search profile redirects automatically, and past dates move to "Past Performances" automatically (open `?preview=shows` to test demo dates when empty). |
+| Show dates | `shows` — one entry per show (`date, endDate, venue, city, time, doors, venueSite, support, supportSite, url, linkText, status`). `"TBD"` dates stay in Upcoming, `@8pm` shorthand normalizes to `8:00 PM` (blank `time` shows `TBD` in Upcoming), `venueSite`, `supportSite`, and `google:` links build Google Search profile redirects automatically, and past dates move to "Past Performances" automatically (open `?preview=shows` to test demo dates when empty). |
 | Gallery photos | `photos` — add files under `assets/img/gallery/` and list them. The Photography section appears once there are two. |
 | Social links | `social` — the Instagram, YouTube, Facebook and Bandcamp URLs. They show in the header, the phone menu, the footer and Shows follow-links. |
 | Floating music player | `playlist` — put compressed `.m4a` or `.mp3` files under `assets/audio/` and list them. The floating Spinning 45 player appears once there is one entry (or at `?preview=player` with demo tones while `playlist` is empty). |

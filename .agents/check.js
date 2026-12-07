@@ -30,6 +30,10 @@ try {
 }
 var PL = sandbox.window.PL || {};
 
+function isTbd(str) {
+  return /^(?:tbd|tba)$/i.test(String(str || '').trim());
+}
+
 function validDate(str) {
   var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(str || ''));
   if (!m) return false;
@@ -88,7 +92,8 @@ function validEntitySite(val, who) {
 function validClockOrText(val, who) {
   if (val === undefined || val === null || String(val).trim() === '') return;
   if (typeof val !== 'string') { fail(who + ': must be a string'); return; }
-  var s = val.trim().replace(/\s*[–—-]{1,2}\s*/g, '–');
+  var s = val.trim().replace(/^@\s*/, '').replace(/\s*[–—-]{1,2}\s*/g, '–');
+  if (!s || isTbd(s)) return;
   var tok = '(\\d{1,2})(?::(\\d{2}))?\\s*(am|pm)?';
   var rangeRe = new RegExp('^' + tok + '–' + tok + '$', 'i');
   var singleRe = new RegExp('^' + tok + '$', 'i');
@@ -109,9 +114,11 @@ function validClockOrText(val, who) {
 
 (PL.shows || []).forEach(function (s, i) {
   var who = 'shows[' + i + ']';
-  if (!s || !validDate(s.date)) fail(who + ': invalid YYYY-MM-DD date ' + JSON.stringify(s && s.date));
+  var tbdDate = isTbd(s && s.date);
+  if (!s || (!tbdDate && !validDate(s.date))) fail(who + ': invalid YYYY-MM-DD or TBD date ' + JSON.stringify(s && s.date));
   if (s && s.endDate !== undefined && String(s.endDate).trim() !== '') {
-    if (!validDate(s.endDate)) fail(who + ': invalid YYYY-MM-DD endDate ' + JSON.stringify(s.endDate));
+    if (tbdDate) fail(who + ': endDate cannot be set when date is TBD');
+    else if (!validDate(s.endDate)) fail(who + ': invalid YYYY-MM-DD endDate ' + JSON.stringify(s.endDate));
     else if (validDate(s.date) && String(s.endDate) < String(s.date)) fail(who + ': endDate precedes date (' + s.endDate + ' < ' + s.date + ')');
   }
   if (!s || !String(s.venue || '').trim()) fail(who + ': missing venue');
@@ -285,8 +292,11 @@ function decodeEntities(s) {
 }
 var descMeta = (/<meta\s+name="description"\s+content="([^"]*)"/.exec(html) || [])[1];
 var ogDescMeta = (/<meta\s+property="og:description"\s+content="([^"]*)"/.exec(html) || [])[1];
-var ledeText = (/<p\s+class="lede">([\s\S]*?)<\/p>/.exec(html) || [])[1];
-if (!descMeta || descMeta !== ogDescMeta || decodeEntities(descMeta) !== decodeEntities(ledeText)) {
+var ledeHtml = (/<p\s+class="lede">([\s\S]*?)<\/p>/.exec(html) || [])[1];
+var ledePlain = decodeEntities(String(ledeHtml || '').replace(/<[^>]+>/g, '')).replace(/\s+/g, ' ').trim();
+var descPlain = decodeEntities(descMeta).replace(/\s+/g, ' ').trim();
+var ledeFirstSentence = (/^[^.!?]+[.!?]/.exec(ledePlain) || [])[0] || ledePlain;
+if (!descMeta || descMeta !== ogDescMeta || (descPlain !== ledePlain && descPlain !== ledeFirstSentence)) {
   fail('Bio opening sentence out of sync between <meta name="description">, <meta property="og:description">, and <p class="lede">.');
 }
 
@@ -352,6 +362,26 @@ else if (!checkMediaTags('group-photo', groupFig.replace(/<!--[\s\S]*?-->/g, '')
 
 var proseHtml = (/<section\b[^>]*id="band"[^>]*>[\s\S]*?<div\s+class="prose">([\s\S]*?)<\/div>/i.exec(html) || [])[1] || '';
 var prosePlain = decodeEntities(proseHtml.replace(/<[^>]+>/g, ''));
+
+var schemaRaw = (/<script\s+type="application\/ld\+json"\s+id="schema-json">([\s\S]*?)<\/script>/i.exec(html) || [])[1];
+var htmlGenres = null;
+try { htmlGenres = JSON.parse(schemaRaw || '{}').genre; } catch (e) { fail('index.html #schema-json is not valid JSON: ' + e.message); }
+var mainJs = fs.readFileSync(path.join(root, 'assets/js/main.js'), 'utf8');
+var mainGenreMatch = /\bgenre\s*:\s*(\[[^\]]*\])/.exec(mainJs);
+var mainGenres = null;
+if (mainGenreMatch) {
+  try { mainGenres = vm.runInNewContext(mainGenreMatch[1]); } catch (e) { mainGenres = null; }
+}
+if (!Array.isArray(htmlGenres) || !htmlGenres.length || !Array.isArray(mainGenres) || JSON.stringify(htmlGenres) !== JSON.stringify(mainGenres)) {
+  fail('MusicGroup genre list out of sync between index.html (#schema-json) and assets/js/main.js (initStructuredData).');
+} else {
+  var proseLower = prosePlain.toLowerCase();
+  htmlGenres.forEach(function (g) {
+    if (proseLower.indexOf(String(g).toLowerCase()) === -1) {
+      fail('MusicGroup genre ' + JSON.stringify(g) + ' missing from #band .prose bio copy.');
+    }
+  });
+}
 
 var cardRe = /<li\s+class="band-member">([\s\S]*?)<\/li>/g;
 var match, count = 0, totalMemberPoses = 0;

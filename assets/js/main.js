@@ -458,11 +458,35 @@
     return isoDate(d) + 'T' + pad2(hr) + ':' + pad2(min) + ':00' + chicagoOffset(d.getFullYear(), d.getMonth() + 1, d.getDate(), hr);
   }
 
+  function isTbd(val) {
+    return /^(?:tbd|tba)$/i.test(String(val || '').trim());
+  }
+
+  function stripTimePrefix(str) {
+    return String(str || '').trim().replace(/^@\s*/, '');
+  }
+
   function normalizeDash(str) {
     return String(str || '').trim().replace(/\s*[–—-]{1,2}\s*/g, function (m, off, full) {
       var before = full.slice(0, off), after = full.slice(off + m.length);
       return /[a-z]/i.test(before.slice(-1)) || (/^[a-z]/i.test(after) && !/^(am|pm)\b/i.test(after)) ? ' – ' : '–';
     });
+  }
+
+  function formatShowTimeLabel(raw) {
+    var s = stripTimePrefix(raw);
+    if (!s || isTbd(s)) return { label: 'TBD', isTbd: true };
+    var single = /^(1[0-2]|[1-9])(?::([0-5]\d))?\s*(am|pm)$/i.exec(s);
+    if (single) {
+      return { label: (+single[1]) + ':' + (single[2] || '00') + ' ' + single[3].toUpperCase(), isTbd: false };
+    }
+    var range = /^(1[0-2]|[1-9])(?::([0-5]\d))?\s*(am|pm)?\s*[–—-]{1,2}\s*(1[0-2]|[1-9])(?::([0-5]\d))?\s*(am|pm)$/i.exec(s);
+    if (range) {
+      var left = (+range[1]) + (range[2] ? ':' + range[2] : '') + (range[3] ? ' ' + range[3].toUpperCase() : '');
+      var right = (+range[4]) + (range[5] ? ':' + range[5] : '') + ' ' + range[6].toUpperCase();
+      return { label: left + (range[3] ? ' – ' : '–') + right, isTbd: false };
+    }
+    return { label: normalizeDash(s), isTbd: false };
   }
 
   function to24h(h, m, mer) {
@@ -480,8 +504,8 @@
   }
 
   function parseShowTimes(str) {
-    var s = String(str || '').trim().replace(/\s*[–—-]{1,2}\s*/g, '–');
-    if (!s) return null;
+    var s = stripTimePrefix(str).replace(/\s*[–—-]{1,2}\s*/g, '–');
+    if (!s || isTbd(s)) return null;
     var tok = '(\\d{1,2})(?::(\\d{2}))?\\s*(am|pm)?';
     var rangeRe = new RegExp('^' + tok + '–' + tok + '$', 'i');
     var singleRe = new RegExp('^' + tok + '$', 'i');
@@ -611,6 +635,9 @@
   }
 
   function formatShowDates(s, refYear) {
+    if (s.isTbdDate || !s.when) {
+      return { dateText: 'TBD', ariaDate: 'date to be announced', weekdaySpan: '' };
+    }
     var diffYear = s.when.getFullYear() !== refYear || (s.endWhen && s.endWhen.getFullYear() !== refYear);
     if (s.endWhen && s.endWhen > s.when) {
       var sameYear = s.when.getFullYear() === s.endWhen.getFullYear();
@@ -639,27 +666,33 @@
     var d3 = new Date(today.getFullYear() + 1, 1, 20);
     return [
       { date: isoDate(d1), venue: 'Deep Ellum Art Co.', city: 'Dallas, TX', doors: '7:00 PM', time: '8–11 PM', venueSite: 'deepellumarthouse.com', support: 'Guest Act', supportSite: true, url: 'https://www.prekindle.com/', status: 'confirmed' },
-      { date: isoDate(d2), venue: 'Trees Dallas', city: 'Dallas, TX', time: '9 PM – 1 AM', venueSite: 'treesdallas.com', status: 'confirmed' },
-      { date: isoDate(d3), endDate: isoDate(addDays(d3, 1)), venue: 'Sample Winter Fest', city: 'Dallas, TX', venueSite: true, status: 'sold-out' }
+      { date: isoDate(d2), venue: 'Trees Dallas', city: 'Dallas, TX', time: '@8pm', venueSite: 'treesdallas.com', status: 'confirmed' },
+      { date: isoDate(d3), endDate: isoDate(addDays(d3, 1)), venue: 'Sample Winter Fest', city: 'Dallas, TX', venueSite: true, status: 'sold-out' },
+      { date: 'TBD', time: 'TBD', venue: 'TBA Spring Showcase', city: 'Dallas, TX', venueSite: true, status: 'confirmed' }
     ];
   }
 
   function normalizeShow(s) {
-    var when = parseDate(s && s.date);
-    if (!when || !s || !String(s.venue || '').trim()) return null;
-    var endWhen = s.endDate ? parseDate(s.endDate) : null;
+    if (!s || !String(s.venue || '').trim()) return null;
+    var isTbdDate = isTbd(s.date);
+    var when = isTbdDate ? null : parseDate(s.date);
+    if (!isTbdDate && !when) return null;
+    var endWhen = (!isTbdDate && s.endDate) ? parseDate(s.endDate) : null;
     if (endWhen && endWhen <= when) endWhen = null;
-    var lastDay = endWhen || when;
+    var lastDay = isTbdDate ? null : (endWhen || when);
     var times = parseShowTimes(s.time);
+    var timeInfo = formatShowTimeLabel(s.time);
     var doorsTimes = parseShowTimes(s.doors);
     var venueProfile = resolveEntityProfile(s.venueSite, s.venue, s.city);
     var supportProfile = s.support ? resolveEntityProfile(s.supportSite, s.support, s.city) : { href: '', canonicalUrl: '' };
     var ticketLink = resolveUrl(s.url, { name: s.venue, city: s.city });
     return Object.assign({}, s, {
+      isTbdDate: isTbdDate,
       when: when,
       endWhen: endWhen,
       lastDay: lastDay,
       times: times,
+      timeInfo: timeInfo,
       doorsTimes: doorsTimes,
       venueProfile: venueProfile,
       supportProfile: supportProfile,
@@ -674,6 +707,7 @@
     var refYear = today.getFullYear();
 
     function isUpcomingShow(s) {
+      if (s.isTbdDate) return true;
       if (s.lastDay > today) return true;
       if (s.lastDay.getTime() === today.getTime()) {
         if (s.times && s.times.endHour != null && !s.times.crossesMidnight) {
@@ -688,7 +722,11 @@
     }
 
     var all = (Array.isArray(PL.shows) ? PL.shows : []).map(normalizeShow).filter(Boolean);
-    var upcoming = all.filter(isUpcomingShow).sort(function (a, b) { return a.when - b.when; });
+    var upcoming = all.filter(isUpcomingShow).sort(function (a, b) {
+      if (a.isTbdDate !== b.isTbdDate) return a.isTbdDate ? 1 : -1;
+      if (a.isTbdDate) return 0;
+      return a.when - b.when;
+    });
     var past = all.filter(function (s) { return !isUpcomingShow(s) && s.status !== 'cancelled'; }).sort(function (a, b) { return b.when - a.when; });
 
     var displayUpcoming = upcoming;
@@ -699,21 +737,37 @@
 
     // Upcoming list
     var list = $('[data-upcoming]');
+    show($('[data-shows-head]'), displayUpcoming.length > 0);
     displayUpcoming.forEach(function (s) {
       var cancelled = s.status === 'cancelled';
       var dates = formatShowDates(s, refYear);
-      var timeParts = [];
-      if (dates.weekdaySpan) timeParts.push(dates.weekdaySpan);
-      if (s.time) timeParts.push(normalizeDash(s.time));
-      var timeText = timeParts.join(' · ');
-      var isToday = !cancelled && s.when <= today && today <= s.lastDay;
+      var isToday = !cancelled && !s.isTbdDate && s.when <= today && today <= s.lastDay;
       var tonightLabel = s.endWhen || now.minutes < 17 * 60 ? 'Today' : 'Tonight';
-      var dtAttr = s.times ? isoDateTime(s.when, s.times.startHour, s.times.startMin) : isoDate(s.when);
 
-      var whenNode = el('div', { class: 'show__when' }, [
-        el('time', { class: 'show__date', datetime: dtAttr, text: dates.dateText }),
-        timeText ? el('span', { class: 'show__time', text: timeText }) : null,
-        isToday ? el('span', { class: 'show__tonight', text: tonightLabel }) : null
+      var dateCol;
+      if (s.isTbdDate) {
+        dateCol = el('div', { class: 'show__date-col' }, [
+          el('span', { class: 'show__date show__date--tbd' }, [
+            el('span', { class: 'show__mobile-k', text: 'Date ' }),
+            document.createTextNode('TBD')
+          ])
+        ]);
+      } else {
+        var dtAttr = s.times ? isoDateTime(s.when, s.times.startHour, s.times.startMin) : isoDate(s.when);
+        dateCol = el('div', { class: 'show__date-col' }, [
+          el('time', { class: 'show__date', datetime: dtAttr, text: dates.dateText }),
+          dates.weekdaySpan ? el('span', { class: 'show__sub', text: dates.weekdaySpan }) : null,
+          isToday ? el('span', { class: 'show__tonight', text: tonightLabel }) : null
+        ]);
+      }
+
+      var timeCol = el('div', { class: 'show__time-col' }, [
+        s.timeInfo.isTbd
+          ? el('span', { class: 'show__time show__time--tbd' }, [
+              el('span', { class: 'show__mobile-k', text: 'Time ' }),
+              document.createTextNode('TBD')
+            ])
+          : el('span', { class: 'show__time', text: s.timeInfo.label })
       ]);
 
       var venueHref = !cancelled && s.venueProfile.href;
@@ -773,15 +827,20 @@
         'aria-label': linkText + ' for ' + s.venue + ', ' + dates.ariaDate + (ctaExternal ? ' (opens in new tab)' : '')
       }) : null;
 
+      var actionCol = (badge || linkNode) ? el('div', { class: 'show__action' }, [
+        badge ? el('span', { class: 'show__badge', text: badge }) : null,
+        linkNode
+      ]) : null;
+
       var li = el('li', { class: 'show' + (cancelled ? ' show--cancelled' : '') }, [
-        whenNode,
+        dateCol,
+        timeCol,
         el('div', { class: 'show__where' }, [
           venueNode,
           supportNode,
           meta ? el('span', { class: 'show__meta', text: meta }) : null
         ]),
-        badge ? el('span', { class: 'show__badge', text: badge }) : null,
-        linkNode
+        actionCol
       ]);
       list.appendChild(li);
     });
@@ -815,11 +874,16 @@
     // "Next show" line in the hero
     var chip = $('[data-next-show]');
     if (chip && live.length) {
-      var n = live[0];
-      var nextDates = formatShowDates(n, refYear);
-      var nextWhen = nextDates.weekdaySpan ? nextDates.dateText + ' (' + nextDates.weekdaySpan + ')' : nextDates.dateText;
-      var parts = [nextWhen];
-      if (n.time) parts.push(normalizeDash(n.time));
+      var n = live.filter(function (s) { return !s.isTbdDate; })[0] || live[0];
+      var parts = [];
+      if (n.isTbdDate) {
+        parts.push('Date TBD');
+      } else {
+        var nextDates = formatShowDates(n, refYear);
+        var nextWhen = nextDates.weekdaySpan ? nextDates.dateText + ' (' + nextDates.weekdaySpan + ')' : nextDates.dateText;
+        parts.push(nextWhen);
+        if (!n.timeInfo.isTbd) parts.push(n.timeInfo.label);
+      }
       parts.push([n.venue, n.city].filter(Boolean).join(', '));
       $('[data-next-show-text]', chip).textContent = parts.join(' · ');
       chip.hidden = false;
@@ -1492,7 +1556,7 @@
       image: site + 'assets/img/og.jpg',
       email: (PL.contact && PL.contact.email) || undefined,
       foundingLocation: { '@type': 'Place', name: 'Dallas, TX' },
-      genre: ['Rock', 'Funk', 'R&B'],
+      genre: ['Rock & Roll', 'Soul', 'R&B', 'Jazz', 'Funk'],
       member: $$('.band-member').map(function (li) {
         return {
           '@type': 'OrganizationRole',
@@ -1507,7 +1571,7 @@
     if (!group.sameAs.length) delete group.sameAs;
     delete group['@context'];
     group.foundingLocation.address = { '@type': 'PostalAddress', addressLocality: 'Dallas', addressRegion: 'TX', addressCountry: 'US' };
-    var events = upcoming.map(function (s) {
+    var events = upcoming.filter(function (s) { return !s.isTbdDate && s.when; }).map(function (s) {
       var venueLoc = { '@type': 'MusicVenue', name: s.venue, address: s.city || undefined };
       if (s.venueProfile && s.venueProfile.canonicalUrl) venueLoc.sameAs = s.venueProfile.canonicalUrl;
       var ev = {
