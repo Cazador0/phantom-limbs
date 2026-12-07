@@ -200,6 +200,7 @@ main:focus { outline: none; }
   transition: opacity var(--t-fast) ease;
 }
 .social-link:hover { color: inherit; opacity: .7; }
+.social-link--bandcamp svg { width: min(30px, calc(100% - 8px)); height: auto; }
 
 /* "Book" in the header: outlined so it reads over the dark hero and the ivory bar alike. */
 .book-link {
